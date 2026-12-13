@@ -17,24 +17,35 @@ var hazards: Array = []
 var arrows: Array = []
 var buffer := {}  # {"cmd": String, "dir": int, "t": float} ou vazio
 var rng: SeededRng
+var mods := {}  # modificadores das cartas (Cartas.combine_mods)
+var can_revive := false  # a Brasa que Não Apaga ainda pode salvar neste estágio
+var revived := false
 
-func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: SeededRng = null) -> void:
+## card_mods: Cartas.combine_mods(...) (vazio = sem cartas). revive_ok: Campaign.can_revive().
+func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: SeededRng = null,
+		card_mods: Dictionary = {}, revive_ok: bool = false) -> void:
 	enemy_def = enemy_definition
 	stats = player_stats
 	rng = rng_source if rng_source != null else SeededRng.new(randi())
+	mods = Cartas.neutral_mods()
+	mods.merge(card_mods, true)
+	can_revive = revive_ok and mods["revive"] > 0.0
 	player = {
 		"angle": GameConfig.START_ANGLE, "z": 0.0,
 		"hp": float(stats["hp"]), "max_hp": float(stats["hp"]),
 		"stamina": float(stats["stamina"]), "max_stamina": float(stats["stamina"]),
-		"potions": GameConfig.POTIONS_PER_BATTLE,
+		"potions": maxi(0, GameConfig.POTIONS_PER_BATTLE + int(mods["potions_add"])),
+		"shield": int(mods["shield"]),  # golpes que o Escudo de Cinzas ainda anula nesta luta
+		"shots_fired": 0, "counter": false,  # Flecha Dupla / Contra-ataque
 		"invulnerable": 0.0, "regen_delay": 0.0,
 		"rolling": false, "roll_dir": 1, "roll_t": 0.0, "roll_from": 0.0, "roll_to": 0.0,
 		"jump_t": 0.0, "shoot_t": 0.0, "shot_released": false, "drink_t": 0.0,
 		"shoot_cd": 0.0,  # tempo até poder atirar de novo (1 / ataques por segundo)
 		"hits_taken": 0, "potions_used": 0,  # para a nota da vitória
 	}
+	var ehp: float = float(enemy_def["hp"]) * mods["enemy_hp_mult"]
 	enemy = {
-		"hp": float(enemy_def["hp"]), "max_hp": float(enemy_def["hp"]),
+		"hp": ehp, "max_hp": ehp,
 		"mode": "idle", "timer": GameConfig.START_DELAY,
 		"steps": [], "combo_t": 0.0, "last_combo": -1, "fury": false,
 	}
@@ -85,7 +96,7 @@ func _run_command(cmd: String, dir: int) -> void:
 			player["shot_released"] = false
 			var aps: float = stats.get("aps", 0.0)
 			player["shoot_cd"] = 1.0 / aps if aps > 0.0 else 0.0
-			_spend(GameConfig.SHOOT_COST, GameConfig.SHOOT_REGEN_DELAY)
+			_spend(maxf(0.0, GameConfig.SHOOT_COST + mods["shoot_cost_add"]), GameConfig.SHOOT_REGEN_DELAY)
 		"drink":
 			# checado na hora de executar, inclusive vindo do buffer (como no protótipo)
 			if player["potions"] > 0 and player["hp"] < player["max_hp"]:
@@ -119,7 +130,7 @@ func update(dt: float) -> Array:
 	p["shoot_cd"] = maxf(0.0, p["shoot_cd"] - dt)
 	p["regen_delay"] -= dt
 	if p["regen_delay"] <= 0.0:
-		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.STAMINA_REGEN * dt)
+		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.STAMINA_REGEN * mods["stamina_regen_mult"] * dt)
 
 	if p["rolling"]:
 		p["roll_t"] += dt
@@ -138,8 +149,15 @@ func update(dt: float) -> Array:
 		p["shoot_t"] -= dt
 		if not p["shot_released"] and p["shoot_t"] <= GameConfig.SHOOT_DURATION - GameConfig.SHOOT_RELEASE_AT:
 			p["shot_released"] = true
-			arrows.append({"t": 0.0, "angle": p["angle"], "done": false})
+			p["shots_fired"] += 1
+			var mult: float = 1.0 + mods["counter_bonus"] / 100.0 if p["counter"] else 1.0
+			p["counter"] = false
+			arrows.append({"t": 0.0, "angle": p["angle"], "done": false, "mult": mult})
 			events.append({"type": "shot"})
+			var every: int = int(mods["double_shot"])
+			if every > 0 and p["shots_fired"] % every == 0:
+				arrows.append({"t": -0.15, "angle": p["angle"], "done": false, "mult": CartasConfig.DOUBLE_SHOT_DAMAGE / 100.0, "extra": true})
+				events.append({"type": "shot", "extra": true})
 		if p["shoot_t"] < 0.0:
 			p["shoot_t"] = 0.0
 	if p["drink_t"] > 0.0:
@@ -147,7 +165,7 @@ func update(dt: float) -> Array:
 		if p["drink_t"] <= 0.0:
 			p["drink_t"] = 0.0
 			var before: float = p["hp"]
-			p["hp"] = minf(p["max_hp"], p["hp"] + p["max_hp"] * GameConfig.POTION_HEAL_PERCENT / 100.0)
+			p["hp"] = minf(p["max_hp"], p["hp"] + p["max_hp"] * (GameConfig.POTION_HEAL_PERCENT + mods["potion_heal_add"]) / 100.0)
 			events.append({"type": "heal", "amount": p["hp"] - before})
 	if not buffer.is_empty():
 		buffer["t"] -= dt
@@ -171,9 +189,17 @@ func _update_arrows(dt: float) -> void:
 		if a["t"] >= 1.0 and not a["done"]:
 			a["done"] = true
 			var weak: bool = enemy["mode"] == "recover"
-			var dmg: float = float(stats["damage"]) * (GameConfig.RECOVER_MULTIPLIER if weak else 1.0)
+			var low: bool = mods["low_hp_bonus"] > 0.0 and enemy["hp"] < enemy["max_hp"] * CartasConfig.LOW_HP_THRESHOLD / 100.0
+			var dmg: float = float(stats["damage"]) * a.get("mult", 1.0) \
+				* (GameConfig.RECOVER_MULTIPLIER + mods["recover_mult_add"] if weak else 1.0) \
+				* (1.0 + mods["low_hp_bonus"] / 100.0 if low else 1.0)
 			enemy["hp"] -= dmg
-			events.append({"type": "enemyHit", "damage": dmg, "weak": weak})
+			events.append({"type": "enemyHit", "damage": dmg, "weak": weak, "extra": a.get("extra", false)})
+			if mods["lifesteal_flat"] > 0.0 and state == "play":
+				var hb: float = player["hp"]
+				player["hp"] = minf(player["max_hp"], player["hp"] + mods["lifesteal_flat"])
+				if player["hp"] > hb:
+					events.append({"type": "heal", "amount": player["hp"] - hb, "lifesteal": true})
 	arrows = arrows.filter(func(a): return a["t"] < 1.05)
 	if not enemy["fury"] and enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0 and enemy["hp"] > 0.0:
 		enemy["fury"] = true
@@ -411,25 +437,42 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 	if not overlap or h["done"] or state != "play":
 		return
 	var p := player
-	if p["rolling"] and p["roll_t"] > GameConfig.PERFECT_MIN and p["roll_t"] < GameConfig.PERFECT_MAX:
+	var w := perfect_window()
+	if p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
 		h["done"] = true
-		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.PERFECT_REFUND)
+		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.PERFECT_REFUND + mods["perfect_refund_add"])
 		events.append({"type": "perfect"})
+		if mods["counter_bonus"] > 0.0:
+			p["counter"] = true
+		if mods["perfect_shot"] > 0.0:
+			arrows.append({"t": 0.0, "angle": p["angle"], "done": false, "mult": 1.0, "extra": true})
+			events.append({"type": "shot", "extra": true})
 		return
 	if jumpable and p["z"] > GameConfig.JUMP_CLEAR:
 		return
 	_damage_player(h)
 
+## Janela do PERFEITO; o Pé Leve a alarga pelos dois lados, sem passar da rolagem.
+func perfect_window() -> Array:
+	var mid := (GameConfig.PERFECT_MIN + GameConfig.PERFECT_MAX) / 2.0
+	var half: float = (GameConfig.PERFECT_MAX - GameConfig.PERFECT_MIN) / 2.0 * mods["perfect_window_mult"]
+	return [maxf(-1e-9, mid - half), minf(GameConfig.ROLL_DURATION + 1e-9, mid + half)]
+
 func _damage_player(h: Dictionary) -> void:
 	var p := player
 	if p["invulnerable"] > 0.0:
+		return
+	if p["shield"] > 0:  # Escudo de Cinzas: anula o golpe e não conta para a nota
+		p["shield"] -= 1
+		p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
+		events.append({"type": "shieldBlock", "kind": h["kind"]})
 		return
 	var tier: String = GameConfig.HAZARD_TIER[h["kind"]]
 	if h.get("sig", false) and tier == "normal":
 		tier = GameConfig.SIGNATURE_TIER
 	if enemy_def["kind"] == "mob":
 		tier = GameConfig.MOB_TIER[tier]
-	var dmg: int = enemy_def["damage"][tier]
+	var dmg: float = float(enemy_def["damage"][tier]) * mods["damage_taken_mult"]
 	p["hits_taken"] += 1
 	p["hp"] -= dmg
 	p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
@@ -438,6 +481,12 @@ func _damage_player(h: Dictionary) -> void:
 	var steal := _trait("lifesteal_percent")
 	if steal > 0.0:
 		_heal_enemy(dmg * steal / 100.0)
+	if p["hp"] <= 0.0 and can_revive:  # Brasa que Não Apaga
+		can_revive = false
+		revived = true
+		p["hp"] = p["max_hp"] * CartasConfig.REVIVE_PERCENT / 100.0
+		events.append({"type": "revive"})
+		return
 	if p["hp"] <= 0.0:
 		p["hp"] = 0.0
 		state = "dead"

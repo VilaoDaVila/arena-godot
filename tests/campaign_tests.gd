@@ -124,7 +124,7 @@ func _init() -> void:
 
 	# nota da vitória
 	for gc in [[0, 0, "S"], [1, 0, "A"], [0, 1, "A"], [3, 0, "B"], [2, 1, "B"], [5, 0, "C"], [1, 2, "C"]]:
-		_eq("nota %d golpes %d estus" % [gc[0], gc[1]], Campaign.grade_for(gc[0], gc[1]), gc[2])
+		_eq("nota %d golpes %d poções" % [gc[0], gc[1]], Campaign.grade_for(gc[0], gc[1]), gc[2])
 	var gb := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0), SeededRng.new(7))
 	gb.enemy["timer"] = 1e9
 	gb.spawn_hazard({"kind": "beam", "angle": gb.player["angle"], "width": 0.3})
@@ -134,7 +134,33 @@ func _init() -> void:
 	for i in range(72):
 		gb.update(1.0 / 60.0)
 	_eq("conta golpes", gb.player["hits_taken"], 1)
-	_eq("conta estus", gb.player["potions_used"], 1)
+	_eq("conta poções", gb.player["potions_used"], 1)
+
+	# cartas: Brasa que Não Apaga (nota no máximo B, uma vez por estágio) e Escudo (não conta golpe)
+	_eq("nota salvo pela brasa", Campaign.grade_for(0, 0, true), "B")
+	_eq("nota C salvo pela brasa", Campaign.grade_for(6, 0, true), "C")
+	var cb := Campaign.new()
+	_eq("sem brasa não revive", cb.can_revive(), false)
+	cb.progression.cards.append("brasa_eterna")
+	_eq("com brasa revive", cb.can_revive(), true)
+	cb.use_revive()
+	_eq("brasa usada", cb.can_revive(), false)
+	cb.lose()
+	_eq("recomeçar o estágio devolve a brasa", cb.can_revive(), true)
+	var sm := Cartas.combine_mods(["escudo_cinzas"])
+	var sh := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0, sm), SeededRng.new(7), sm)
+	sh.enemy["timer"] = 1e9
+	sh.spawn_hazard({"kind": "beam", "angle": sh.player["angle"], "width": 0.3})
+	for i in range(72):
+		sh.update(1.0 / 60.0)
+	_eq("escudo não conta golpe", sh.player["hits_taken"], 0)
+	_eq("escudo não tira vida", sh.player["hp"], 500.0)
+	# níveis: pares dão 2 pontos, ímpares 3/5/7/9 dão carta
+	var lp := Progression.new()
+	for e in GameConfig.enemies():
+		lp.award_victory(e["id"], "S")
+	_eq("pontos no nível 10", lp.unspent_points, 10)
+	_eq("cartas no nível 10", lp.pending_cards, 4)
 
 	# ritmo: mob começa padrões bem mais seguido que o chefe
 	var counts := {}

@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_stats(g["stats"])
 	_test_rng(g["rng"]["seed42"])
 	_test_battles(g["battles"])
+	_test_cards(g["cards"])
 	print("\n%d verificações, %d falhas" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -45,7 +46,7 @@ func _test_progression(cases: Array) -> void:
 		_eq(tag + " xp", p.xp(), c["xp"])
 		_eq(tag + " nível", p.level, int(c["level"]))
 		_eq(tag + " pontos", p.unspent_points, int(c["unspent"]))
-		_eq(tag + " especiais", p.pending_special.size(), c["pending"].size())
+		_eq(tag + " cartas pendentes", p.pending_cards, int(c["pending_cards"]))
 	# regras pontuais
 	var q := Progression.new()
 	_eq("1ª vitória", q.award_victory("s1_mob1", "A")["xp_awarded"], 59.4)
@@ -53,9 +54,19 @@ func _test_progression(cases: Array) -> void:
 	var s := Progression.new()
 	for e in GameConfig.enemies():
 		s.award_victory(e["id"], "S")
-	s.choose_special(5, "attribute")
-	s.choose_special(10, "weapon")
-	_eq("pontos totais nível 10 (misto)", s.total_attribute_points(), 8)
+	_eq("pontos totais nível 10", s.total_attribute_points(), 10)
+	_eq("cartas pendentes nível 10", s.pending_cards, 4)
+	var offer := s.get_card_offer(SeededRng.new(5))
+	_eq("oferta com 3", offer.size(), 3)
+	_eq("oferta guardada", s.get_card_offer(SeededRng.new(9)), offer)
+	s.card_offer = ["braco_firme", "treino", "sangue_poder"]
+	s.pick_card("braco_firme")
+	_eq("carta de atributo", s.points["str"], 3)
+	s.card_offer = ["treino", "sangue_poder", "couro_grosso"]
+	s.pick_card("sangue_poder")
+	_eq("pacto no HP", s.stats()["hp"], 375.0)
+	_eq("carta fora da oferta", s.pick_card("treino"), false)
+	_eq("cartas pendentes depois", s.pending_cards, 2)
 	var r := Progression.from_snapshot(s.snapshot())
 	_eq("snapshot", r.snapshot(), s.snapshot())
 
@@ -76,8 +87,9 @@ func _test_rng(want: Array) -> void:
 func _test_battles(cases: Array) -> void:
 	for c in cases:
 		var rng := SeededRng.new(int(c["seed"]))
-		var stats := Stats.compute({}, 0)
-		var b := Battle.new(GameConfig.enemy_by_id("s1_boss"), stats, rng)
+		var mods := Cartas.combine_mods(c.get("cards", []))
+		var stats := Stats.compute({}, 0, mods)
+		var b := Battle.new(GameConfig.enemy_by_id("s1_boss"), stats, rng, mods, bool(c.get("can_revive", false)))
 		var types: Array = []
 		for o in c["ops"]:
 			match o["op"]:
@@ -130,3 +142,21 @@ func _set_key(b: Battle, key: String, value) -> void:
 		target[parts[1]] = int(value)
 	else:
 		target[parts[1]] = float(value)
+
+func _test_cards(g: Dictionary) -> void:
+	_eq("26 cartas", CartasConfig.CARDS.size(), 26)
+	for c in g["stats"]:
+		var pts := {}
+		for k in c["points"]:
+			pts[k] = int(c["points"][k])
+		var got := Stats.compute(pts, 0, Cartas.combine_mods(c["cards"]))
+		for k in ["hp", "stamina", "damage", "aps"]:
+			_eq("cartas stats %s %s %s" % [str(c["cards"]), str(c["points"]), k], got[k], c["result"][k])
+	for c in g["chances"]:
+		var ch := Cartas.rarity_chances(float(c["m"]))
+		for k in ["common", "rare", "special"]:
+			_eq("chances %s %s" % [str(c["m"]), k], ch[k], c["result"][k])
+	for c in g["offers"]:
+		var r := SeededRng.new(int(c["seed"]))
+		for i in range(3):
+			_eq("sorteio seed %d #%d" % [int(c["seed"]), i], Cartas.draw_offer(c["owned"], c["grades"], r), c["offers"][i])

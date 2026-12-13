@@ -76,9 +76,11 @@ func script() -> Array:
 		# atributos e pause
 		[19.4, func(): _give_levels()],
 		[19.6, func(): shot("17_titulo_botao_atributos")],
-		[19.7, func(): main.menu.open_points(main.campaign.progression, true)],
-		[19.9, func(): shot("18_atributos")],
-		[20.0, func(): main.menu._change("vit", 1); main.menu._choose_special(5, "attribute"); main.menu._change("dex", 1)],
+		[19.7, func(): main.menu.open_rewards(main.campaign.progression)],
+		[19.9, func(): shot("18a_escolha_carta")],
+		[19.95, func(): _pick_all()],
+		[20.05, func(): shot("18_atributos")],
+		[20.1, func(): main.menu._change("vit", 1); main.menu._change("dex", 1)],
 		[20.2, func(): shot("19_atributos_rascunho")],
 		[20.3, func(): main.menu._apply()],
 		[20.5, func(): key(KEY_ENTER)],
@@ -96,6 +98,13 @@ func script() -> Array:
 		[25.0, func(): key(KEY_Q)],
 		[26.1, func(): shot("25_numero_cura")],
 	]
+
+func _pick_all() -> void:
+	var p: Progression = main.campaign.progression
+	while p.pending_cards > 0:
+		main.menu._pick(p.get_card_offer()[0])
+	if not main.menu.is_points_open():
+		main.menu.open_points(p, true)
 
 func _give_levels() -> void:
 	# volta ao título com uma campanha que já venceu o estágio 1 e parte do 2 (nível 5)

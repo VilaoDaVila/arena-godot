@@ -63,6 +63,7 @@ var _ghost_for: Battle
 var _ghost := {"e": [1.0, 1.0, 0.0], "p": [1.0, 1.0, 0.0]}
 
 var _sheets := {}
+var _desenhos := {}  # folhas desenhadas à mão já procuradas (FolhaDesenhada ou null)
 var _sky: Texture2D
 var _ridge1: Texture2D
 var _ridge2: Texture2D
@@ -305,10 +306,29 @@ func _update_rig(dt: float) -> void:
 	var cape_t: float = clampf(vel * 3.0, -9.0, 9.0) + sin(now * 2.0) * 1.0
 	_cape = lerpf(_cape, cape_t, 1.0 - exp(-dt * 6.0))
 
-## Desenha o arqueiro: por código (padrão) ou pelo sprite, conforme EnemyVisuals.PLAYER_SHAPE.
+## Folha desenhada à mão (config/folhas.gd), procurada uma vez; null = desenho por código.
+func _folha(rel: String, fmt: Dictionary) -> FolhaDesenhada:
+	if not _desenhos.has(rel):
+		_desenhos[rel] = FolhaDesenhada.carregar(rel, fmt)
+	return _desenhos[rel]
+
+## Desenha o arqueiro: folha desenhada em res://arte se existir; senão por código (padrão)
+## ou pelo sprite antigo, conforme EnemyVisuals.PLAYER_SHAPE.
 func _player_art(x: float, y: float, sc: float, tint: Color, sq: Vector2, rot: float, pose: Dictionary, frame: Dictionary) -> void:
 	if EnemyVisuals.PLAYER_SHAPE == "sheet":
 		_spr("player", frame["f"], x, y, sc, frame["flip"], false, tint, sq, rot)
+		return
+	var fd := _folha(Folhas.arquivo_arqueiro(), Folhas.ARQUEIRO)
+	var kind: String = pose["kind"]
+	if fd != null and fd.tem(kind):
+		var u: float = pose.get("u", 0.0)
+		if kind == "hurt":
+			u = clampf((GameConfig.INVULN_AFTER_HIT - battle.player["invulnerable"]) / (GameConfig.INVULN_AFTER_HIT - 0.9), 0.0, 1.0)
+		var ps: float = sc * 0.58 / float(Folhas.ARQUEIRO["escala"])
+		var fx: float = -1.0 if float(pose.get("dir", 1.0)) < 0.0 else 1.0
+		draw_set_transform_matrix(_xf * Transform2D(rot, Vector2(ps * sq.x * fx, ps * sq.y), 0.0, Vector2(x, y)))
+		fd.desenhar(self, kind, fd.indice(kind, u, now), tint)
+		draw_set_transform_matrix(_xf)
 		return
 	var k: float = sc * 0.58
 	draw_set_transform_matrix(_xf * Transform2D(rot, Vector2(k * sq.x, k * sq.y), 0.0, Vector2(x, y)))
@@ -340,7 +360,11 @@ func _draw_boss() -> void:
 	var k: float = q[2] * vs * (1.5 if sheet else 0.9)  # unidades locais (altura ~200) -> tela
 	var jx := juice.enemy_xform(battle, _cast_amount(), rec, game_state, end_t, k)
 	var base: Vector2 = Vector2(q[0], q[1]) + jx["off"]
-	if not jx["hide"]:
+	var eid := str(battle.enemy_def.get("id", ""))
+	var fd := _folha(Folhas.arquivo_inimigo(eid), Folhas.INIMIGO)
+	if fd != null and _draw_mob_folha(fd, eid, look, base, q[2], jx):
+		pass
+	elif not jx["hide"]:
 		if not sheet:
 			_draw_mob_shape(look, base, q[2], jx)
 		else:
@@ -367,6 +391,52 @@ func _draw_enemy_fx(c: Vector2, k: float, rec: bool) -> void:
 		var u2: float = s2["a"] / 1.4
 		var col := Color(0.25, 0.22, 0.22, 1.0 - u2) if int(s2["v"].x) % 2 == 0 else Color(1.0, 0.7, 0.35, 1.0 - u2)
 		draw_rect(Rect2(c + s2["p"] * k, Vector2.ONE * maxf(1.5, 5.0 * k * (1.0 - u2 * 0.5))), col)
+
+## Inimigo pela folha desenhada. Devolve false se não há o que desenhar (aí vale o código).
+func _draw_mob_folha(fd: FolhaDesenhada, eid: String, look: Dictionary, base: Vector2, qs: float, jx: Dictionary) -> bool:
+	var dead := game_state == "win" or game_state == "done"
+	var sq: Vector2 = jx["sq"]
+	var id := ""
+	var u := 0.0
+	if dead and fd.tem("dead"):
+		id = "dead"
+		u = clampf(end_t / 0.7, 0.0, 1.0)
+		sq = Vector2.ONE  # a própria animação faz a queda
+		if end_t > 1.0:
+			return true
+	elif jx["hide"]:
+		return true
+	else:
+		var live := INF
+		for h in battle.hazards:
+			if h["age"] >= h["telegraph"]:
+				live = minf(live, h["age"] - h["telegraph"])
+		var cast := _cast_amount()
+		var gd: float = Folhas.INIMIGO["golpe_dur"]
+		if live < gd:
+			id = fd.primeira(["strike", "cast", "idle"])
+			u = live / gd if id == "strike" else 1.0
+		elif cast > 0.0:
+			id = fd.primeira(["cast", "idle"])
+			u = cast
+		elif battle.enemy["mode"] == "recover":
+			id = fd.primeira(["rec", "idle"])
+		elif battle.enemy["fury"]:
+			id = fd.primeira(["fury", "idle"])
+		else:
+			id = fd.primeira(["idle"])
+		if boss_flash > 0.0 and fd.tem("hit"):
+			id = "hit"
+	if id == "":
+		return false
+	var mod := Color(1.8, 1.8, 1.8) if boss_flash > 0.0 and id != "hit" else Color.WHITE
+	var esc: float = Folhas.INIMIGO["escala_chefe"] if eid.ends_with("boss") else Folhas.INIMIGO["escala"]
+	var k: float = qs * look["scale"] * 0.9 / esc
+	_poly(_arc(60 * look["scale"], 0, TAU, 20), Color(0, 0, 0, 0.45))
+	draw_set_transform_matrix(_xf * Transform2D(jx["rot"], Vector2(k * sq.x, k * sq.y), 0.0, base))
+	fd.desenhar(self, id, fd.indice(id, u, now), mod)
+	draw_set_transform_matrix(_xf)
+	return true
 
 func _draw_mob_shape(look: Dictionary, base: Vector2, qs: float, jx: Dictionary) -> void:
 	var strike := false
@@ -512,7 +582,7 @@ func _draw_hud() -> void:
 			UIStyle.diamond(self, Vector2(x, 29 + bh / 2.0), 4.5, UIStyle.BRONZE_HI)
 	if e["fury"]:
 		UIStyle.text(self, "FÚRIA", 330, 29 + bh + 13, 10, Color(UIStyle.BLOOD_HI, 0.7 + 0.3 * sin(now * 6.0)), 2, "head", 3)
-	# jogador: vida, estamina, recarga do arco, estus
+	# jogador: vida, estamina, recarga do arco, poções
 	var top := 56.0
 	UIStyle.bar(self, Rect2(30, top, 170, 9), maxf(0.0, p["hp"]) / p["max_hp"], Color("#b8322a"), _ghost["p"][0], Color("#f2d08a"))
 	UIStyle.bar(self, Rect2(30, top + 14, 130, 5), p["stamina"] / p["max_stamina"], UIStyle.MOSS, -1.0, Color.WHITE,

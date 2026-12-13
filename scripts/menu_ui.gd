@@ -1,7 +1,7 @@
 class_name MenuUI
 extends CanvasLayer
-## Interface de menus (só apresentação): botão de pause, painel de pause e tela de atributos.
-## Lê e altera a Progression só pelos métodos públicos dela (allocate_point, choose_special).
+## Interface de menus (só apresentação): botão de pause, painel de pause, tela de atributos e escolha de carta.
+## Lê e altera a Progression só pelos métodos públicos dela (allocate_point, get_card_offer, pick_card).
 ## Os pontos ficam num rascunho e só valem ao tocar em "Confirmar", para evitar toque errado.
 
 signal pause_requested
@@ -39,13 +39,15 @@ var _points_panel: Control
 var _prog: Progression
 var _editable := false
 var _draft := {"vit": 0, "vig": 0, "str": 0, "dex": 0}
-var _draft_special := {}  # nível -> "weapon" | "attribute"
+var _cards_panel: Control
+var _cards_box: VBoxContainer
+var _cards_sub: Label
+var _owned: Label
 var _rows := {}
 var _summary: Label
 var _header: Label
 var _avail: Label
 var _note: Label
-var _special_box: VBoxContainer
 var _confirm: Button
 
 func _ready() -> void:
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_build_help_panel()
 	_build_pause_panel()
 	_build_points_panel()
+	_build_cards_panel()
 	hide_all()
 
 ## No menu inicial os botões ficam empilhados abaixo do LUTAR; nas telas de resultado o ATRIBUTOS desce.
@@ -102,16 +105,18 @@ func hide_all() -> void:
 	_help_panel.visible = false
 	_pause_panel.visible = false
 	_points_panel.visible = false
+	_cards_panel.visible = false
 
+## Tela de atributos ou de escolha de carta aberta.
 func is_points_open() -> bool:
-	return _points_panel.visible
+	return _points_panel.visible or _cards_panel.visible
 
 func is_pause_open() -> bool:
 	return _pause_panel.visible
 
 ## Verdadeiro se a posição cai num botão/painel visível (a cena não deve tratar esse toque como gesto).
 func blocks(pos: Vector2) -> bool:
-	if _points_panel.visible or _pause_panel.visible or _help_panel.visible:
+	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible:
 		return true
 	for b in [pause_button, points_button, start_button, help_button]:
 		if b.visible and Rect2(b.position, b.size).grow(6).has_point(pos):
@@ -122,8 +127,15 @@ func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
 
 func set_points_badge(prog: Progression) -> void:
-	var n := prog.unspent_points + prog.pending_special.size()
+	var n := prog.unspent_points + prog.pending_cards
 	points_button.text = "ATRIBUTOS (%d)" % n if n > 0 else "ATRIBUTOS"
+
+## Botão ATRIBUTOS entre as lutas: carta pendente primeiro, depois os pontos.
+func open_rewards(prog: Progression) -> void:
+	if prog.pending_cards > 0:
+		open_cards(prog)
+	else:
+		open_points(prog, true)
 
 # ---------- como jogar ----------
 func _build_help_panel() -> void:
@@ -146,7 +158,7 @@ func _build_help_panel() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
 	var rows := [["Deslizar para o lado", "Rolar e desviar  (A / D)"], ["Deslizar para cima", "Pular ondas e anéis  (Espaço)"],
-		["Tocar", "Atirar com o arco  (W)"], ["Deslizar para baixo", "Beber estus  (Q)"]]
+		["Tocar", "Atirar com o arco  (W)"], ["Deslizar para baixo", "Beber poção  (Q)"]]
 	for r in rows:
 		var name_l := _label(r[0], 16, COL_GOLD, "bold")
 		var desc_l := _label(r[1], 14, COL_TEXT)
@@ -252,9 +264,10 @@ func _build_points_panel() -> void:
 		box.add_child(row)
 		_rows[key] = {"name": name_l, "desc": desc_l, "minus": minus, "plus": plus}
 
-	_special_box = VBoxContainer.new()
-	_special_box.add_theme_constant_override("separation", 6)
-	box.add_child(_special_box)
+	_owned = _label("", 12, COL_TEXT)
+	_owned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_owned.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_owned)
 
 	_note = _label("", 12, COL_DIM)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -279,7 +292,7 @@ func open_points(prog: Progression, editable: bool) -> void:
 	_prog = prog
 	_editable = editable
 	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
-	_draft_special = {}
+	_cards_panel.visible = false
 	_points_panel.visible = true
 	_refresh()
 
@@ -289,9 +302,6 @@ func close_points() -> void:
 
 func _available() -> int:
 	var n := _prog.unspent_points
-	for lv in _draft_special:
-		if _draft_special[lv] == "attribute":
-			n += GameConfig.POINTS_PER_LEVEL
 	for k in _draft:
 		n -= _draft[k]
 	return n
@@ -306,25 +316,13 @@ func _change(key: String, d: int) -> void:
 	_draft[key] += d
 	_refresh()
 
-func _choose_special(lv: int, option: String) -> void:
-	if not _editable:
-		return
-	_draft_special[lv] = option
-	# trocar a escolha pode tirar um ponto do rascunho: recomeça a distribuição
-	if _available() < 0:
-		_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
-	_refresh()
-
 func _apply() -> void:
 	if not _editable:
 		return
-	for lv in _draft_special:
-		_prog.choose_special(lv, _draft_special[lv])
 	for k in _draft:
 		for i in range(_draft[k]):
 			_prog.allocate_point(k)
 	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
-	_draft_special = {}
 	close_points()  # confirmou: fecha a janela
 
 func _refresh() -> void:
@@ -333,10 +331,7 @@ func _refresh() -> void:
 	var weapon := p.weapon_bonuses
 	for k in p.points:
 		pts[k] = p.points[k] + _draft[k]
-	for lv in _draft_special:
-		if _draft_special[lv] == "weapon":
-			weapon += 1
-	var s := Stats.compute(pts, weapon)
+	var s := Stats.compute(pts, weapon, p.mods())
 	var cur := p.stats()
 	var thresholds := Progression.thresholds_centi()
 	var xp_line := "XP %s" % _num(p.xp())
@@ -350,7 +345,7 @@ func _refresh() -> void:
 	if weapon > 0:
 		_summary.text += "\nBônus de arma: %d × %s%%" % [weapon, _num(GameConfig.WEAPON_BONUS_PERCENT)]
 	var avail := _available()
-	_avail.text = "Pontos para distribuir: %d" % avail if _editable else "Pontos guardados: %d" % (p.unspent_points + p.pending_special.size())
+	_avail.text = "Pontos para distribuir: %d" % avail if _editable else "Pontos guardados: %d" % p.unspent_points
 
 	var per := {"vit": [GameConfig.VIT_HP], "vig": [GameConfig.VIG_STAMINA], "str": [_num(GameConfig.STR_DAMAGE_PERCENT)],
 		"dex": [_num(GameConfig.DEX_APS_PERCENT), _num(GameConfig.APS_MAX)]}
@@ -365,28 +360,11 @@ func _refresh() -> void:
 		r["plus"].disabled = avail <= 0
 		r["minus"].disabled = _draft[k] <= 0
 
-	for c in _special_box.get_children():
-		c.queue_free()
-	for lv in p.pending_special:
-		var l := _label("Nível %d: escolha uma recompensa" % lv, 14, COL_GOLD, "bold")
-		_special_box.add_child(l)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var w := _button("+%s%% DANO DA ARMA" % _num(GameConfig.WEAPON_BONUS_PERCENT), 12)
-		var at := _button("+1 PONTO", 12)
-		for b in [w, at]:
-			b.custom_minimum_size = Vector2(150, 40)
-			b.toggle_mode = true
-			b.disabled = not _editable
-			row.add_child(b)
-		w.button_pressed = _draft_special.get(lv, "") == "weapon"
-		at.button_pressed = _draft_special.get(lv, "") == "attribute"
-		var level: int = lv
-		w.pressed.connect(func(): _choose_special(level, "weapon"))
-		at.pressed.connect(func(): _choose_special(level, "attribute"))
-		_special_box.add_child(row)
+	_owned.text = _owned_text(p)
+	if p.pending_cards > 0:
+		_owned.text += "\nCarta para escolher: toque em VOLTAR e em ATRIBUTOS."
 
-	var has_draft: bool = not _draft_special.is_empty() or _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] > 0
+	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] > 0
 	_confirm.visible = _editable
 	_confirm.disabled = not has_draft
 	if not _editable:
@@ -395,6 +373,116 @@ func _refresh() -> void:
 		_note.text = "Toque em Confirmar para aplicar. Vale a partir da próxima luta."
 	else:
 		_note.text = ""
+
+## "Cartas: Ponta Afiada x2 · Carrasco" (ou vazio).
+func _owned_text(p: Progression) -> String:
+	if p.cards.is_empty():
+		return ""
+	var count := {}
+	var order: Array = []
+	for id in p.cards:
+		if not count.has(id):
+			order.append(id)
+		count[id] = count.get(id, 0) + 1
+	var names: Array = []
+	for id in order:
+		var nm: String = CartasConfig.by_id(id)["name"]
+		names.append(nm + (" x%d" % count[id] if count[id] > 1 else ""))
+	return "Cartas: " + "  ·  ".join(names)
+
+# ---------- escolha de carta ----------
+const RARITY_COLORS := {"common": Color("#9a9180"), "rare": Color("#7fa8d6"), "special": Color("#e2c983"), "pact": Color("#d2412b")}
+
+func _build_cards_panel() -> void:
+	_cards_panel = ColorRect.new()
+	(_cards_panel as ColorRect).color = COL_PANEL
+	_cards_panel.size = Vector2(W, H)
+	_cards_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_cards_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(8, 10)
+	frame.size = Vector2(W - 16, H - 20)
+	frame.fill = Color(UIStyle.STONE, 0.6)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cards_panel.add_child(frame)
+	var box := VBoxContainer.new()
+	box.position = Vector2(20, 26)
+	box.size = Vector2(W - 40, H - 52)
+	box.add_theme_constant_override("separation", 10)
+	_cards_panel.add_child(box)
+	var title := _label("ESCOLHA UMA CARTA", 24, COL_GOLD, "title")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_cards_sub = _label("", 13, COL_DIM)
+	_cards_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cards_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_cards_sub)
+	_cards_box = VBoxContainer.new()
+	_cards_box.add_theme_constant_override("separation", 12)
+	box.add_child(_cards_box)
+	var hint := _label("As cartas ficam com você, mesmo ao morrer.", 12, COL_DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+
+## Abre a escolha de carta (níveis 3, 5, 7 e 9). Depois da escolha abre os pontos, se houver.
+func open_cards(prog: Progression) -> void:
+	_prog = prog
+	_points_panel.visible = false
+	_cards_panel.visible = true
+	_refresh_cards()
+
+func _refresh_cards() -> void:
+	var p := _prog
+	var offer := p.get_card_offer()
+	var m := Cartas.mastery(p.round_grades)
+	var letter: String = ["C", "B", "A", "S"][clampi(int(roundf(m)), 0, 3)]
+	_cards_sub.text = "Nível %d  ·  nota média da rodada: %s\nQuanto melhor a nota, mais cartas raras." % [p.level, letter]
+	if p.pending_cards > 1:
+		_cards_sub.text += "\n%d escolhas pendentes" % p.pending_cards
+	for c in _cards_box.get_children():
+		c.queue_free()
+	for id in offer:
+		_cards_box.add_child(_card_button(CartasConfig.by_id(id)))
+
+func _card_button(card: Dictionary) -> Button:
+	var col: Color = RARITY_COLORS[card["rarity"]]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(W - 40, 118)
+	b.add_theme_stylebox_override("normal", UIStyle._box(Color(UIStyle.STONE_HI, 0.97), col, 2))
+	b.add_theme_stylebox_override("hover", UIStyle._box(Color("#2e2530"), col.lightened(0.3), 2))
+	b.add_theme_stylebox_override("pressed", UIStyle._box(Color("#3a2a1e"), UIStyle.GOLD, 3))
+	var v := VBoxContainer.new()
+	v.position = Vector2(14, 10)
+	v.size = Vector2(W - 68, 98)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	var cat: String = CartasConfig.CATEGORY_NAMES[card["category"]].to_upper()
+	var rar: String = CartasConfig.RARITY_NAMES[card["rarity"]].to_upper()
+	var tag := _label(cat if cat == rar else "%s  ·  %s" % [cat, rar], 11, col, "head")
+	var nm := _label(card["name"], 19, COL_TEXT, "title")
+	var tx := _label(card["text"], 14, COL_TEXT)
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.custom_minimum_size = Vector2(W - 68, 0)
+	for l in [tag, nm, tx]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.add_child(v)
+	var id: String = card["id"]
+	b.pressed.connect(func(): _pick(id))
+	return b
+
+func _pick(id: String) -> void:
+	if not _prog.pick_card(id):
+		return
+	if _prog.pending_cards > 0:
+		_refresh_cards()
+		return
+	_cards_panel.visible = false
+	if _prog.unspent_points > 0:
+		open_points(_prog, true)
+	else:
+		points_closed.emit()
 
 # ---------- utilidades ----------
 func _num(x: float) -> String:

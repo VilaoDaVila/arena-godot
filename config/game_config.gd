@@ -27,7 +27,7 @@ const POINTS_PER_LEVEL := 1
 const APS_BASE := 0.7
 const DEX_APS_PERCENT := 13.0
 const APS_MAX := 1.5  # P3 (13/12/2026), era 1,7 (inalcançável com 9 pontos)
-const SPECIAL_LEVELS := [5, 10]
+const SPECIAL_LEVELS := []  # a escolha especial dos níveis 5 e 10 saiu (cartas, 13/12/2026)
 const WEAPON_BONUS_PERCENT := 15.0
 # PROVISÓRIO: "multiplicative" ou "additive"
 const WEAPON_STACKING := "multiplicative"
@@ -52,15 +52,17 @@ const BOSSES := {
 # Pedido do usuário (13/12/2026): HP dos mobs da tabela x4. Chefes não mudam. Espelha MOB_HP_MULTIPLIER.
 const MOB_HP_MULTIPLIER := 1  # o usuário preferiu reduzir o dano do jogador
 const BOSS_HP_MULTIPLIER := 0.6  # chefes com 60% do HP do documento (13/12/2026)
+# Cartas (13/12/2026): vida dos inimigos dos estágios 2 e 3 sobe (mobs e chefes). Espelha STAGE_HP_MULTIPLIER.
+const STAGE_HP_MULTIPLIER := {1: 1.0, 2: 1.15, 3: 1.25}
 
 static func enemies() -> Array:
 	var list: Array = []
 	for stage in [1, 2, 3]:
 		for i in range(5):
 			list.append({"id": "s%d_mob%d" % [stage, i + 1], "stage": stage, "kind": "mob",
-				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER, "damage": MOB_DAMAGE[stage]})
+				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": MOB_DAMAGE[stage]})
 		list.append({"id": "s%d_boss" % stage, "stage": stage, "kind": "boss",
-			"hp": BOSSES[stage]["hp"] * BOSS_HP_MULTIPLIER, "damage": BOSSES[stage]["damage"]})
+			"hp": BOSSES[stage]["hp"] * BOSS_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": BOSSES[stage]["damage"]})
 	return list
 
 static func enemy_by_id(id: String) -> Dictionary:
@@ -150,6 +152,6 @@ const RESTART_STAGE_ON_DEATH := true  # aprovado: morrer reinicia o estágio
 const FULL_HP_EACH_BATTLE := true  # aprovado: o Battle já começa com HP cheio
 const PLACEHOLDER_GRADE := "C"  # usado só quando a nota não é informada
 # Nota da vitória (PROVISÓRIO, espelha grade em config/campaign.js):
-# penalidade = golpes recebidos + 2 x estus bebidos; S até 0, A até 2, B até 4, acima disso C.
+# penalidade = golpes recebidos + 2 x poções bebidas; S até 0, A até 2, B até 4, acima disso C.
 const GRADE_POTION_WEIGHT := 2
 const GRADE_MAX_PENALTY := {"S": 0, "A": 2, "B": 4}

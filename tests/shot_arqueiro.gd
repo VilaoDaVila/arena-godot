@@ -1,5 +1,5 @@
 extends SceneTree
-## Quadros do arqueiro em sequência (parado, tiro, pulo, estus, dano, rolagem) para revisar a animação.
+## Quadros do arqueiro em sequência (parado, tiro, pulo, poção, dano, rolagem) para revisar a animação.
 ## OUT=/tmp/arq xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/shot_arqueiro.gd
 
 var t := 0.0
@@ -43,7 +43,7 @@ func script() -> Array:
 	a.append([3.2, func(): key(KEY_SPACE)])
 	a.append_array(seq(3.22, "c_pulo", 6, 0.1))
 	a.append([4.6, func(): b().player["hp"] = 200.0; key(KEY_Q)])
-	a.append_array(seq(4.65, "d_estus", 5, 0.2))
+	a.append_array(seq(4.65, "d_pocao", 5, 0.2))
 	a.append([6.2, func(): b().spawn_hazard({"kind": "beam", "angle": b().player["angle"], "width": 0.4})])
 	a.append_array(seq(7.0, "e_dano", 4, 0.08))
 	a.append([8.6, func(): b().player["invulnerable"] = 0.0; key(KEY_A)])

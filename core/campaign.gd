@@ -6,6 +6,7 @@ extends RefCounted
 var order: Array = []  # ids na ordem de GameConfig.enemies()
 var index := 0
 var progression: Progression
+var revive_used := false  # Brasa que Não Apaga: uma vez por estágio (volta ao entrar ou recomeçar o estágio)
 
 func _init(prog: Progression = null) -> void:
 	progression = prog if prog != null else Progression.new()
@@ -13,12 +14,26 @@ func _init(prog: Progression = null) -> void:
 		order.append(e["id"])
 
 ## Nota da vitória a partir do desempenho na luta (porta de gradeFor).
-static func grade_for(hits_taken: int, potions_used: int) -> String:
+## Salvo pela Brasa que Não Apaga = no máximo B.
+static func grade_for(hits_taken: int, potions_used: int, revived: bool = false) -> String:
 	var penalty := hits_taken + GameConfig.GRADE_POTION_WEIGHT * potions_used
+	var order := ["S", "A", "B", "C"]
+	var grade := "C"
 	for g in ["S", "A", "B"]:
 		if penalty <= GameConfig.GRADE_MAX_PENALTY[g]:
-			return g
-	return "C"
+			grade = g
+			break
+	if revived and order.find(grade) < order.find(CartasConfig.REVIVE_MAX_GRADE):
+		grade = CartasConfig.REVIVE_MAX_GRADE
+	return grade
+
+## A Brasa ainda pode salvar nesta luta? (passe para o Battle)
+func can_revive() -> bool:
+	return progression.mods()["revive"] > 0.0 and not revive_used
+
+## Chame quando o Battle emitir o evento "revive".
+func use_revive() -> void:
+	revive_used = true
 
 func finished() -> bool:
 	return index >= order.size()
@@ -54,7 +69,10 @@ func win(grade: String = GameConfig.PLACEHOLDER_GRADE) -> Dictionary:
 		return {}
 	var id: String = order[index]
 	var r := progression.award_victory(id, grade)
+	var stage_before := stage()
 	index += 1
+	if stage() != stage_before:
+		revive_used = false
 	r["enemy_id"] = id
 	r["grade"] = grade
 	r["finished"] = finished()
@@ -66,3 +84,4 @@ func lose() -> void:
 		return
 	if GameConfig.RESTART_STAGE_ON_DEATH:
 		index = stage_start_index()
+	revive_used = false

@@ -196,7 +196,7 @@ static func grade_seal(ci: CanvasItem, c: Vector2, r: float, grade: String, alph
 		diamond(ci, c + Vector2(cos(a), sin(a)) * r, 2.5, col)
 	text(ci, grade, c.x, c.y + r * 0.42, int(r * 1.2), col, 0, "title")
 
-## Frasco de estus (cheio ou vazio).
+## Frasco de poção (cheio ou vazio).
 static func flask(ci: CanvasItem, x: float, y: float, full: bool) -> void:
 	var glass := Color("#3a3128") if not full else Color("#5a4220")
 	var liquid := Color("#f0a93c")

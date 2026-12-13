@@ -1,0 +1,4 @@
+Coloque aqui as folhas desenhadas a mao, com o mesmo nome do zip (sem o _guia):
+  personagens/arqueiro.png
+  inimigos/<id>_<nome>.png
+Formato em config/folhas.gd. Sem arquivo aqui, o personagem e desenhado por codigo.

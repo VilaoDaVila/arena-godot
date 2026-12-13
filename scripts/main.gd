@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(sfx)
 	menu.pause_requested.connect(func(): _set_paused(true))
 	menu.resume_requested.connect(func(): _set_paused(false))
-	menu.points_button.pressed.connect(func(): menu.open_points(campaign.progression, true))
+	menu.points_button.pressed.connect(func(): menu.open_rewards(campaign.progression))
 	menu.start_requested.connect(func():
 		if state == "title":
 			_menu_start())
@@ -47,7 +47,8 @@ func _update_menu() -> void:
 func _new_battle() -> void:
 	var enemy := campaign.current_enemy()
 	# HP cheio a cada luta (aprovado): o Battle sempre começa com o HP máximo.
-	view.battle = Battle.new(enemy, campaign.progression.stats())
+	var prog := campaign.progression
+	view.battle = Battle.new(enemy, prog.stats(), null, prog.mods(), campaign.can_revive())
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
 	view.campaign_line = "Estágio %s · batalha %d de %d · nível %d" % [["I", "II", "III"][campaign.stage() - 1],
@@ -87,21 +88,22 @@ func _on_battle_end(result: String) -> void:
 	var stage_before := campaign.stage()
 	if result == "win":
 		var bp: Dictionary = view.battle.player
-		var r := campaign.win(Campaign.grade_for(bp["hits_taken"], bp["potions_used"]))
+		var r := campaign.win(Campaign.grade_for(bp["hits_taken"], bp["potions_used"], view.battle.revived))
 		var p := campaign.progression
 		var lines: Array = []
 		if r["first_victory"]:
 			lines.append("+%s XP" % _xp_text(r["xp_awarded"]))
-			lines.append("Golpes recebidos: %d  ·  Estus: %d" % [bp["hits_taken"], bp["potions_used"]])
 		else:
 			lines.append("Já vencido antes: sem XP")
 		view.result_grade = r["grade"]
 		for lv in r["levels_gained"]:
 			lines.append("SUBIU PARA O NÍVEL %d" % lv)
 		lines.append("Nível %d · %s XP" % [p.level, _xp_text(p.xp())])
-		_auto_points = p.unspent_points > 0 or p.pending_special.size() > 0
-		if p.unspent_points > 0 or p.pending_special.size() > 0:
-			lines.append("Pontos a distribuir: %d" % (p.unspent_points + p.pending_special.size()))
+		_auto_points = p.unspent_points > 0 or p.pending_cards > 0
+		if p.pending_cards > 0:
+			lines.append("Nova carta para escolher!")
+		if p.unspent_points > 0:
+			lines.append("Pontos a distribuir: %d" % p.unspent_points)
 		view.result_lines = lines
 		state = "done" if r["finished"] else "win"
 	else:
@@ -159,7 +161,7 @@ func _process(delta: float) -> void:
 		end_t += dt
 		if _auto_points and end_t > 1.2:
 			_auto_points = false
-			menu.open_points(campaign.progression, true)
+			menu.open_rewards(campaign.progression)
 	elif state == "play" and hitstop > 0.0:
 		hitstop -= dt
 	elif state == "play":
@@ -199,8 +201,18 @@ func _on_event(e: Dictionary) -> void:
 		"heal":
 			view.fx.append({"k": "heal", "a": 0.0})
 			_num(e.get("amount", 0.0), "heal")
+			if not e.get("lifesteal", false):
+				sfx.play("heal")
+				_say("POÇÃO")
+		"shieldBlock":
+			_say("ESCUDO")
+			sfx.play("perfect")
+			view.shake = maxf(view.shake, 0.12)
+		"revive":
+			campaign.use_revive()
+			_say("A BRASA REACENDE")
 			sfx.play("heal")
-			_say("ESTUS")
+			view.fx.append({"k": "heal", "a": 0.0})
 		"enemyHeal":
 			_num(e["amount"], "enemy_heal")
 			sfx.play("enemy_heal")
