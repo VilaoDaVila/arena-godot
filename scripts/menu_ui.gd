@@ -1,0 +1,419 @@
+class_name MenuUI
+extends CanvasLayer
+## Interface de menus (só apresentação): botão de pause, painel de pause e tela de atributos.
+## Lê e altera a Progression só pelos métodos públicos dela (allocate_point, choose_special).
+## Os pontos ficam num rascunho e só valem ao tocar em "Confirmar", para evitar toque errado.
+
+signal pause_requested
+signal resume_requested
+signal points_closed
+signal start_requested
+
+## Painel desenhado com o estilo da arena (UIStyle.panel).
+class FramePanel extends Control:
+	var fill := Color(UIStyle.STONE, 0.95)
+	func _draw() -> void:
+		UIStyle.panel(self, Rect2(Vector2.ZERO, size), fill)
+
+const W := 360.0
+const H := 640.0
+const COL_TEXT := UIStyle.BONE
+const COL_DIM := UIStyle.ASH
+const COL_GOLD := UIStyle.GOLD
+const COL_PANEL := Color(0.03, 0.025, 0.03, 0.97)
+const ATTRS := [
+	["vit", "Vitalidade", "+%d HP"],
+	["vig", "Vigor", "+%d estamina"],
+	["str", "Força", "+%s%% de dano"],
+	["dex", "Destreza", "+%s%% vel. de ataque (máx. %s/s)"],
+]
+
+var pause_button: Button
+var points_button: Button
+var start_button: Button
+var help_button: Button
+var _help_panel: Control
+var _root: Control
+var _pause_panel: Control
+var _points_panel: Control
+var _prog: Progression
+var _editable := false
+var _draft := {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+var _draft_special := {}  # nível -> "weapon" | "attribute"
+var _rows := {}
+var _summary: Label
+var _header: Label
+var _avail: Label
+var _note: Label
+var _special_box: VBoxContainer
+var _confirm: Button
+
+func _ready() -> void:
+	layer = 10
+	_root = Control.new()
+	_root.size = Vector2(W, H)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UIStyle.build_theme()
+	add_child(_root)
+
+	pause_button = _button("II", 16)
+	pause_button.position = Vector2(W - 46, 50)
+	pause_button.size = Vector2(36, 34)
+	pause_button.pressed.connect(func(): pause_requested.emit())
+	_root.add_child(pause_button)
+
+	start_button = _button("LUTAR", 22)
+	start_button.size = Vector2(220, 56)
+	start_button.position = Vector2((W - 220) / 2.0, 438)
+	UIStyle.style_primary(start_button)
+	start_button.pressed.connect(func(): start_requested.emit())
+	_root.add_child(start_button)
+
+	points_button = _button("ATRIBUTOS", 15)
+	points_button.size = Vector2(180, 42)
+	points_button.position = Vector2((W - 180) / 2.0, 560)
+	_root.add_child(points_button)
+
+	help_button = _button("COMO JOGAR", 13)
+	help_button.size = Vector2(180, 36)
+	help_button.position = Vector2((W - 180) / 2.0, 562)
+	help_button.pressed.connect(func(): _help_panel.visible = true)
+	_root.add_child(help_button)
+
+	_build_help_panel()
+	_build_pause_panel()
+	_build_points_panel()
+	hide_all()
+
+## No menu inicial os botões ficam empilhados abaixo do LUTAR; nas telas de resultado o ATRIBUTOS desce.
+func set_title_mode(on: bool) -> void:
+	start_button.visible = on
+	help_button.visible = on
+	points_button.position.y = 506.0 if on else 560.0
+	if not on:
+		_help_panel.visible = false
+
+# ---------- visibilidade ----------
+func hide_all() -> void:
+	pause_button.visible = false
+	points_button.visible = false
+	start_button.visible = false
+	help_button.visible = false
+	_help_panel.visible = false
+	_pause_panel.visible = false
+	_points_panel.visible = false
+
+func is_points_open() -> bool:
+	return _points_panel.visible
+
+func is_pause_open() -> bool:
+	return _pause_panel.visible
+
+## Verdadeiro se a posição cai num botão/painel visível (a cena não deve tratar esse toque como gesto).
+func blocks(pos: Vector2) -> bool:
+	if _points_panel.visible or _pause_panel.visible or _help_panel.visible:
+		return true
+	for b in [pause_button, points_button, start_button, help_button]:
+		if b.visible and Rect2(b.position, b.size).grow(6).has_point(pos):
+			return true
+	return false
+
+func show_pause(on: bool) -> void:
+	_pause_panel.visible = on
+
+func set_points_badge(prog: Progression) -> void:
+	var n := prog.unspent_points + prog.pending_special.size()
+	points_button.text = "ATRIBUTOS (%d)" % n if n > 0 else "ATRIBUTOS"
+
+# ---------- como jogar ----------
+func _build_help_panel() -> void:
+	_help_panel = ColorRect.new()
+	(_help_panel as ColorRect).color = Color(0, 0, 0, 0.7)
+	_help_panel.size = Vector2(W, H)
+	_help_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_help_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(24, 130)
+	frame.size = Vector2(W - 48, 380)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_panel.add_child(frame)
+	var box := VBoxContainer.new()
+	box.position = Vector2(44, 150)
+	box.size = Vector2(W - 88, 340)
+	box.add_theme_constant_override("separation", 8)
+	_help_panel.add_child(box)
+	var t := _label("COMO JOGAR", 22, COL_GOLD, "head")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var rows := [["Deslizar para o lado", "Rolar e desviar  (A / D)"], ["Deslizar para cima", "Pular ondas e anéis  (Espaço)"],
+		["Tocar", "Atirar com o arco  (W)"], ["Deslizar para baixo", "Beber estus  (Q)"]]
+	for r in rows:
+		var name_l := _label(r[0], 16, COL_GOLD, "bold")
+		var desc_l := _label(r[1], 14, COL_TEXT)
+		box.add_child(name_l)
+		box.add_child(desc_l)
+	var tip := _label("O inimigo cansado leva mais dano. Rolar no último instante devolve estamina.", 13, COL_DIM)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(tip)
+	var ok := _button("ENTENDI", 15)
+	ok.custom_minimum_size = Vector2(0, 42)
+	ok.pressed.connect(func(): _help_panel.visible = false)
+	box.add_child(ok)
+
+# ---------- pause ----------
+func _build_pause_panel() -> void:
+	_pause_panel = ColorRect.new()
+	(_pause_panel as ColorRect).color = Color(0, 0, 0, 0.72)
+	_pause_panel.size = Vector2(W, H)
+	_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_pause_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(60, 190)
+	frame.size = Vector2(240, 230)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_panel.add_child(frame)
+	var box := VBoxContainer.new()
+	box.position = Vector2(80, 212)
+	box.size = Vector2(200, 190)
+	box.add_theme_constant_override("separation", 14)
+	_pause_panel.add_child(box)
+	var t := _label("PAUSA", 30, COL_GOLD, "title")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var cont := _button("CONTINUAR", 17)
+	cont.custom_minimum_size = Vector2(200, 46)
+	cont.pressed.connect(func(): resume_requested.emit())
+	box.add_child(cont)
+	var attrs := _button("ATRIBUTOS", 17)
+	attrs.custom_minimum_size = Vector2(200, 46)
+	attrs.pressed.connect(func(): open_points(_prog, false))
+	box.add_child(attrs)
+
+## Guarda a progressão usada pelo botão "Atributos" do pause.
+func set_progression(prog: Progression) -> void:
+	_prog = prog
+
+# ---------- atributos ----------
+func _build_points_panel() -> void:
+	_points_panel = ColorRect.new()
+	(_points_panel as ColorRect).color = COL_PANEL
+	_points_panel.size = Vector2(W, H)
+	_points_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_points_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(8, 10)
+	frame.size = Vector2(W - 16, H - 20)
+	frame.fill = Color(UIStyle.STONE, 0.6)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_points_panel.add_child(frame)
+
+	var box := VBoxContainer.new()
+	box.position = Vector2(20, 24)
+	box.size = Vector2(W - 40, H - 48)
+	box.add_theme_constant_override("separation", 10)
+	_points_panel.add_child(box)
+
+	var title := _label("ATRIBUTOS", 26, COL_GOLD, "title")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_header = _label("", 14, COL_TEXT)
+	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_header)
+	_summary = _label("", 14, COL_TEXT)
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_summary)
+	_avail = _label("", 16, COL_GOLD, "bold")
+	_avail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_avail)
+
+	for a in ATTRS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		var name_l := _label("", 16, COL_TEXT, "bold")
+		var desc_l := _label("", 13, COL_DIM)
+		desc_l.clip_text = true  # nunca empurra os botões + e − para fora da tela
+		desc_l.custom_minimum_size = Vector2(10, 0)
+		info.add_child(name_l)
+		info.add_child(desc_l)
+		row.add_child(info)
+		var minus := _button("−", 20)
+		minus.custom_minimum_size = Vector2(44, 44)
+		var key: String = a[0]
+		minus.pressed.connect(func(): _change(key, -1))
+		var plus := _button("+", 20)
+		plus.custom_minimum_size = Vector2(44, 44)
+		plus.pressed.connect(func(): _change(key, 1))
+		row.add_child(minus)
+		row.add_child(plus)
+		box.add_child(row)
+		_rows[key] = {"name": name_l, "desc": desc_l, "minus": minus, "plus": plus}
+
+	_special_box = VBoxContainer.new()
+	_special_box.add_theme_constant_override("separation", 6)
+	box.add_child(_special_box)
+
+	_note = _label("", 12, COL_DIM)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_note)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	_confirm = _button("CONFIRMAR", 15)
+	_confirm.custom_minimum_size = Vector2(140, 44)
+	_confirm.pressed.connect(_apply)
+	var back := _button("VOLTAR", 15)
+	back.custom_minimum_size = Vector2(120, 44)
+	back.pressed.connect(close_points)
+	buttons.add_child(_confirm)
+	buttons.add_child(back)
+	box.add_child(buttons)
+
+## editable = false: só visualizar (no pause, durante a luta).
+func open_points(prog: Progression, editable: bool) -> void:
+	_prog = prog
+	_editable = editable
+	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	_draft_special = {}
+	_points_panel.visible = true
+	_refresh()
+
+func close_points() -> void:
+	_points_panel.visible = false
+	points_closed.emit()
+
+func _available() -> int:
+	var n := _prog.unspent_points
+	for lv in _draft_special:
+		if _draft_special[lv] == "attribute":
+			n += GameConfig.POINTS_PER_LEVEL
+	for k in _draft:
+		n -= _draft[k]
+	return n
+
+func _change(key: String, d: int) -> void:
+	if not _editable:
+		return
+	if d > 0 and _available() <= 0:
+		return
+	if d < 0 and _draft[key] <= 0:
+		return
+	_draft[key] += d
+	_refresh()
+
+func _choose_special(lv: int, option: String) -> void:
+	if not _editable:
+		return
+	_draft_special[lv] = option
+	# trocar a escolha pode tirar um ponto do rascunho: recomeça a distribuição
+	if _available() < 0:
+		_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	_refresh()
+
+func _apply() -> void:
+	if not _editable:
+		return
+	for lv in _draft_special:
+		_prog.choose_special(lv, _draft_special[lv])
+	for k in _draft:
+		for i in range(_draft[k]):
+			_prog.allocate_point(k)
+	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	_draft_special = {}
+	close_points()  # confirmou: fecha a janela
+
+func _refresh() -> void:
+	var p := _prog
+	var pts := {}
+	var weapon := p.weapon_bonuses
+	for k in p.points:
+		pts[k] = p.points[k] + _draft[k]
+	for lv in _draft_special:
+		if _draft_special[lv] == "weapon":
+			weapon += 1
+	var s := Stats.compute(pts, weapon)
+	var cur := p.stats()
+	var thresholds := Progression.thresholds_centi()
+	var xp_line := "XP %s" % _num(p.xp())
+	if p.level < GameConfig.MAX_LEVEL:
+		xp_line += " / %s" % _num(float(thresholds[p.level + 1]) / GameConfig.XP_PRECISION)
+	else:
+		xp_line += " (nível máximo)"
+	_header.text = "Nível %d  ·  %s" % [p.level, xp_line]
+	_summary.text = "HP %s   Estamina %s   Dano %s\nAtaques por segundo %s" % [_diff(cur["hp"], s["hp"]),
+		_diff(cur["stamina"], s["stamina"]), _diff(cur["damage"], s["damage"]), _diff(cur["aps"], s["aps"])]
+	if weapon > 0:
+		_summary.text += "\nBônus de arma: %d × %s%%" % [weapon, _num(GameConfig.WEAPON_BONUS_PERCENT)]
+	var avail := _available()
+	_avail.text = "Pontos para distribuir: %d" % avail if _editable else "Pontos guardados: %d" % (p.unspent_points + p.pending_special.size())
+
+	var per := {"vit": [GameConfig.VIT_HP], "vig": [GameConfig.VIG_STAMINA], "str": [_num(GameConfig.STR_DAMAGE_PERCENT)],
+		"dex": [_num(GameConfig.DEX_APS_PERCENT), _num(GameConfig.APS_MAX)]}
+	for a in ATTRS:
+		var k: String = a[0]
+		var r: Dictionary = _rows[k]
+		var extra := "  (+%d)" % _draft[k] if _draft[k] > 0 else ""
+		r["name"].text = "%s: %d%s" % [a[1], p.points[k], extra]
+		r["desc"].text = (a[2] % per[k]) + ("" if k == "dex" else " por ponto")
+		r["plus"].visible = _editable
+		r["minus"].visible = _editable
+		r["plus"].disabled = avail <= 0
+		r["minus"].disabled = _draft[k] <= 0
+
+	for c in _special_box.get_children():
+		c.queue_free()
+	for lv in p.pending_special:
+		var l := _label("Nível %d: escolha uma recompensa" % lv, 14, COL_GOLD, "bold")
+		_special_box.add_child(l)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var w := _button("+%s%% DANO DA ARMA" % _num(GameConfig.WEAPON_BONUS_PERCENT), 12)
+		var at := _button("+1 PONTO", 12)
+		for b in [w, at]:
+			b.custom_minimum_size = Vector2(150, 40)
+			b.toggle_mode = true
+			b.disabled = not _editable
+			row.add_child(b)
+		w.button_pressed = _draft_special.get(lv, "") == "weapon"
+		at.button_pressed = _draft_special.get(lv, "") == "attribute"
+		var level: int = lv
+		w.pressed.connect(func(): _choose_special(level, "weapon"))
+		at.pressed.connect(func(): _choose_special(level, "attribute"))
+		_special_box.add_child(row)
+
+	var has_draft: bool = not _draft_special.is_empty() or _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] > 0
+	_confirm.visible = _editable
+	_confirm.disabled = not has_draft
+	if not _editable:
+		_note.text = "Durante a luta só dá para ver. Distribua os pontos entre as batalhas."
+	elif has_draft:
+		_note.text = "Toque em Confirmar para aplicar. Vale a partir da próxima luta."
+	else:
+		_note.text = ""
+
+# ---------- utilidades ----------
+func _num(x: float) -> String:
+	return str(int(x)) if is_equal_approx(x, roundf(x)) else ("%.2f" % x).rstrip("0").rstrip(".")
+
+func _diff(a: float, b: float) -> String:
+	return _num(a) if is_equal_approx(a, b) else "%s→%s" % [_num(a), _num(b)]
+
+func _label(text: String, size: int, col: Color, kind: String = "body") -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", UIStyle.font(kind))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _button(text: String, size: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", size)
+	return b

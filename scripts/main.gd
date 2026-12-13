@@ -1,0 +1,287 @@
+extends Node2D
+## Fluxo do jogo + entrada (toque e teclado). As regras vivem em Battle e Campaign; o desenho em BattleView.
+## Campanha: 18 batalhas em ordem (GameConfig.enemies()). Vencer avança; morrer volta ao 1º inimigo do estágio.
+
+const SWIPE_MIN := 22.0
+
+@onready var view: BattleView = $View
+
+var state := "title"  # "title" | "play" | "dead" | "win" | "done"
+var campaign := Campaign.new()
+var paused := false
+var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
+var menu: MenuUI
+var sfx: Sfx
+var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
+var now := 0.0
+var end_t := 0.0
+var _ptr := {}
+
+func _ready() -> void:
+	menu = MenuUI.new()
+	add_child(menu)
+	sfx = Sfx.new()
+	add_child(sfx)
+	menu.pause_requested.connect(func(): _set_paused(true))
+	menu.resume_requested.connect(func(): _set_paused(false))
+	menu.points_button.pressed.connect(func(): menu.open_points(campaign.progression, true))
+	menu.start_requested.connect(func():
+		if state == "title":
+			_menu_start())
+	_new_battle()
+
+func _set_paused(on: bool) -> void:
+	paused = on and state == "play"
+	menu.show_pause(paused)
+
+## Mostra os botões certos para o estado atual (pause só na luta; atributos fora dela).
+func _update_menu() -> void:
+	menu.set_progression(campaign.progression)
+	menu.set_points_badge(campaign.progression)
+	var overlay := menu.is_points_open()
+	menu.pause_button.visible = state == "play" and not paused and not overlay
+	var between := state == "title" or ((state == "win" or state == "dead") and end_t > 1.2)
+	menu.points_button.visible = between and not overlay
+	menu.set_title_mode(state == "title" and not overlay)
+
+func _new_battle() -> void:
+	var enemy := campaign.current_enemy()
+	# HP cheio a cada luta (aprovado): o Battle sempre começa com o HP máximo.
+	view.battle = Battle.new(enemy, campaign.progression.stats())
+	view.enemy_name = _enemy_label(enemy)
+	view.is_boss = enemy["kind"] == "boss"
+	view.campaign_line = "Estágio %s · batalha %d de %d · nível %d" % [["I", "II", "III"][campaign.stage() - 1],
+		campaign.battle_in_stage(), campaign.battles_in_stage(), campaign.progression.level]
+	view.result_lines = []
+	view.result_grade = ""
+	_update_title_info()
+	_auto_points = false
+	view.cam.ca = view.battle.player["angle"]
+	view.fx.clear()
+	view.nums.clear()
+	view.boss_flash = 0.0
+	view.shake = 0.0
+	view.msg_t = 0.0
+
+## Dados do menu inicial: quais batalhas já foram vencidas e qual é a próxima.
+func _update_title_info() -> void:
+	var cleared: Array = []
+	for i in range(campaign.order.size()):
+		if campaign.progression.defeated.has(campaign.order[i]):
+			cleared.append(i)
+	var p := campaign.progression
+	view.title_info = {"cleared": cleared, "current": campaign.index,
+		"next": EnemyVisuals.name_for(campaign.current_enemy()["id"]),
+		"level_line": "Nível %d  ·  %s XP" % [p.level, _xp_text(p.xp())]}
+
+## Nome exibido no topo (tabela em config/enemy_visuals.gd).
+func _enemy_label(enemy: Dictionary) -> String:
+	return EnemyVisuals.name_for(enemy["id"]).to_upper()
+
+func _xp_text(x: float) -> String:
+	# arredondamento do XP exibido ainda pendente: mostra o valor exato (até 2 casas)
+	return str(int(x)) if is_equal_approx(x, roundf(x)) else "%.2f" % x
+
+func _on_battle_end(result: String) -> void:
+	sfx.play("win" if result == "win" else "death")
+	var stage_before := campaign.stage()
+	if result == "win":
+		var bp: Dictionary = view.battle.player
+		var r := campaign.win(Campaign.grade_for(bp["hits_taken"], bp["potions_used"]))
+		var p := campaign.progression
+		var lines: Array = []
+		if r["first_victory"]:
+			lines.append("+%s XP" % _xp_text(r["xp_awarded"]))
+			lines.append("Golpes recebidos: %d  ·  Estus: %d" % [bp["hits_taken"], bp["potions_used"]])
+		else:
+			lines.append("Já vencido antes: sem XP")
+		view.result_grade = r["grade"]
+		for lv in r["levels_gained"]:
+			lines.append("SUBIU PARA O NÍVEL %d" % lv)
+		lines.append("Nível %d · %s XP" % [p.level, _xp_text(p.xp())])
+		_auto_points = p.unspent_points > 0 or p.pending_special.size() > 0
+		if p.unspent_points > 0 or p.pending_special.size() > 0:
+			lines.append("Pontos a distribuir: %d" % (p.unspent_points + p.pending_special.size()))
+		view.result_lines = lines
+		state = "done" if r["finished"] else "win"
+	else:
+		campaign.lose()
+		view.result_lines = ["De volta ao início do estágio %s" % ["I", "II", "III"][stage_before - 1]]
+		view.result_grade = ""
+		state = "dead"
+
+func _num(v: float, kind: String, big: bool = false) -> void:
+	view.nums.append({"v": v, "kind": kind, "a": 0.0, "dx": randf_range(-14.0, 14.0), "big": big})
+
+func _say(t: String) -> void:
+	view.msg = t
+	view.msg_t = 1.1
+
+func _menu_start() -> bool:
+	if state == "done" and end_t > 1.2:
+		campaign = Campaign.new()  # ainda não há salvamento: recomeça do zero
+		_new_battle()
+		state = "title"
+		return true
+	if state == "title" or ((state == "dead" or state == "win") and end_t > 1.2):
+		_new_battle()
+		state = "play"
+	return state != "play"
+
+func _process(delta: float) -> void:
+	_update_menu()
+	if paused:
+		view.queue_redraw()
+		return
+	var dt := minf(0.05, delta)
+	now += dt
+	view.now = now
+	view.game_state = state
+	view.end_t = end_t
+	view.shake = maxf(0.0, view.shake - dt)
+	view.msg_t = maxf(0.0, view.msg_t - dt)
+	view.boss_flash = maxf(0.0, view.boss_flash - dt)
+	view.tick(dt)
+	for f in view.fx:
+		f["a"] += dt
+	view.fx = view.fx.filter(func(f): return f["a"] < 0.4)
+	for n in view.nums:
+		n["a"] += dt
+	view.nums = view.nums.filter(func(n): return n["a"] < BattleView.NUM_LIFE)
+
+	var b := view.battle
+	if state == "title":
+		view.cam.spin(dt)
+		b.player["angle"] = view.cam.ca
+	else:
+		view.cam.follow(b.player["angle"], dt)
+	if state == "dead" or state == "win" or state == "done":
+		end_t += dt
+		if _auto_points and end_t > 1.2:
+			_auto_points = false
+			menu.open_points(campaign.progression, true)
+	elif state == "play" and hitstop > 0.0:
+		hitstop -= dt
+	elif state == "play":
+		for e in b.update(dt):
+			_on_event(e)
+		for h in b.hazards:  # tremor quando o feixe dispara
+			if h["kind"] == "beam" and h["age"] >= h["telegraph"] and not h.has("shook"):
+				h["shook"] = true
+				view.shake = maxf(view.shake, 0.15)
+		if b.state != "play":
+			_on_battle_end(b.state)
+			_set_paused(false)
+			end_t = 0.0
+	view.game_state = state
+	view.queue_redraw()
+
+func _on_event(e: Dictionary) -> void:
+	match e["type"]:
+		"shot":
+			sfx.play("shoot")
+		"telegraph":
+			sfx.play("telegraph")
+		"enemyHit":
+			view.boss_flash = 0.12
+			sfx.play("hit_big" if e["weak"] else "hit")
+			if e["weak"]:
+				hitstop = 0.06
+			view.shake = maxf(view.shake, 0.18 if e["weak"] else 0.07)
+			view.fx.append({"k": "hit", "a": 0.0, "big": e["weak"]})
+			_num(e["damage"], "enemy", e["weak"])
+		"playerHit":
+			view.shake = 0.35
+			sfx.play("hurt")
+			hitstop = 0.08
+			view.fx.append({"k": "flash", "a": 0.0})
+			_num(e["damage"], "player")
+		"heal":
+			view.fx.append({"k": "heal", "a": 0.0})
+			_num(e.get("amount", 0.0), "heal")
+			sfx.play("heal")
+			_say("ESTUS")
+		"enemyHeal":
+			_num(e["amount"], "enemy_heal")
+			sfx.play("enemy_heal")
+		"perfect":
+			_say("PERFEITO")
+			sfx.play("perfect")
+		"fury":
+			_say("FÚRIA")
+			sfx.play("fury")
+			view.shake = 0.5
+
+# ---------- entrada ----------
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if paused or menu.blocks(event.position):
+				_ptr[event.index] = {"pos": event.position, "used": true}  # toque de botão/menu, não é gesto
+				return
+			# no menu inicial só o botão LUTAR (ou Enter) começa; nas outras telas qualquer toque segue
+			var used := true if state == "title" else _menu_start()
+			_ptr[event.index] = {"pos": event.position, "used": used}
+		elif _ptr.has(event.index):
+			var p: Dictionary = _ptr[event.index]
+			_ptr.erase(event.index)
+			if not p["used"] and state == "play" and not paused:
+				view.battle.shoot()
+	elif event is InputEventScreenDrag:
+		if not _ptr.has(event.index):
+			return
+		var p2: Dictionary = _ptr[event.index]
+		var d: Vector2 = event.position - p2["pos"]
+		if maxf(absf(d.x), absf(d.y)) < SWIPE_MIN:
+			return
+		p2["pos"] = event.position
+		p2["used"] = true
+		if state != "play" or paused:
+			return
+		if absf(d.x) > absf(d.y):
+			view.battle.roll(1 if d.x < 0.0 else -1)
+		elif d.y < 0.0:
+			view.battle.jump()
+		else:
+			view.battle.drink()
+	elif event is InputEventKey and event.pressed:
+		_on_key(event)
+
+func _on_key(event: InputEventKey) -> void:
+	var k := event.keycode
+	if menu.is_points_open():
+		if k == KEY_ESCAPE and not event.echo:
+			menu.close_points()
+			get_viewport().set_input_as_handled()
+		return
+	if (k == KEY_ESCAPE or k == KEY_P) and not event.echo:
+		get_viewport().set_input_as_handled()
+		if state == "play":
+			_set_paused(not paused)
+		return
+	if paused:
+		return
+	var known := [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D, KEY_UP, KEY_SPACE, KEY_W, KEY_J, KEY_ENTER, KEY_KP_ENTER, KEY_Q, KEY_DOWN]
+	if not known.has(k):
+		return
+	get_viewport().set_input_as_handled()
+	if state != "play":
+		if not event.echo:
+			_menu_start()
+		return
+	var b := view.battle
+	match k:
+		KEY_LEFT, KEY_A:
+			b.roll(1)
+		KEY_RIGHT, KEY_D:
+			b.roll(-1)
+		_:
+			if event.echo:
+				return
+			match k:
+				KEY_UP, KEY_SPACE:
+					b.jump()
+				KEY_W, KEY_J, KEY_ENTER, KEY_KP_ENTER:
+					b.shoot()
+				_:
+					b.drink()

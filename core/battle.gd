@@ -1,0 +1,460 @@
+class_name Battle
+extends RefCounted
+## Núcleo de combate: lógica pura, sem nós, sem sprites. Porta de core/combat.js.
+## A cena chama roll/jump/shoot/drink, avança com update(dt) e desenha lendo
+## player, enemy, hazards, arrows e os eventos devolvidos por update().
+##
+## Eventos: {"type": "shot"|"enemyHit"|"playerHit"|"perfect"|"heal"|"fury"|"win"|"dead"|"telegraph"|"combo", ...}
+
+var state := "play"  # "play" | "win" | "dead"
+var time := 0.0
+var events: Array = []
+var player := {}
+var enemy := {}
+var enemy_def := {}
+var stats := {}
+var hazards: Array = []
+var arrows: Array = []
+var buffer := {}  # {"cmd": String, "dir": int, "t": float} ou vazio
+var rng: SeededRng
+
+func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: SeededRng = null) -> void:
+	enemy_def = enemy_definition
+	stats = player_stats
+	rng = rng_source if rng_source != null else SeededRng.new(randi())
+	player = {
+		"angle": GameConfig.START_ANGLE, "z": 0.0,
+		"hp": float(stats["hp"]), "max_hp": float(stats["hp"]),
+		"stamina": float(stats["stamina"]), "max_stamina": float(stats["stamina"]),
+		"potions": GameConfig.POTIONS_PER_BATTLE,
+		"invulnerable": 0.0, "regen_delay": 0.0,
+		"rolling": false, "roll_dir": 1, "roll_t": 0.0, "roll_from": 0.0, "roll_to": 0.0,
+		"jump_t": 0.0, "shoot_t": 0.0, "shot_released": false, "drink_t": 0.0,
+		"shoot_cd": 0.0,  # tempo até poder atirar de novo (1 / ataques por segundo)
+		"hits_taken": 0, "potions_used": 0,  # para a nota da vitória
+	}
+	enemy = {
+		"hp": float(enemy_def["hp"]), "max_hp": float(enemy_def["hp"]),
+		"mode": "idle", "timer": GameConfig.START_DELAY,
+		"steps": [], "combo_t": 0.0, "last_combo": -1, "fury": false,
+	}
+
+static func angle_distance(a: float, b: float) -> float:
+	var d := fmod(a - b, TAU)
+	if d > PI:
+		d -= TAU
+	if d < -PI:
+		d += TAU
+	return absf(d)
+
+# ---------- comandos ----------
+func busy() -> bool:
+	return state != "play" or player["rolling"] or player["jump_t"] > 0.0 or player["shoot_t"] > 0.0 \
+		or player["drink_t"] > 0.0 or player["stamina"] <= 0.0
+
+func _spend(amount: float, delay: float) -> void:
+	player["stamina"] = maxf(0.0, player["stamina"] - amount)
+	player["regen_delay"] = delay
+
+func _ready_for(cmd: String) -> bool:
+	return cmd != "shoot" or player["shoot_cd"] <= 0.0
+
+func _act(cmd: String, dir: int = 0) -> bool:
+	if state != "play":
+		return false
+	if not busy() and _ready_for(cmd):
+		_run_command(cmd, dir)
+		return true
+	buffer = {"cmd": cmd, "dir": dir, "t": GameConfig.INPUT_BUFFER}  # guarda 1 comando por 0,3 s
+	return false
+
+func _run_command(cmd: String, dir: int) -> void:
+	match cmd:
+		"roll":
+			player["rolling"] = true
+			player["roll_dir"] = dir
+			player["roll_t"] = 0.0
+			player["roll_from"] = player["angle"]
+			player["roll_to"] = player["angle"] + dir * GameConfig.ROLL_DISTANCE
+			_spend(GameConfig.ROLL_COST, GameConfig.ROLL_REGEN_DELAY)
+		"jump":
+			player["jump_t"] = GameConfig.JUMP_DURATION
+			_spend(GameConfig.JUMP_COST, GameConfig.JUMP_REGEN_DELAY)
+		"shoot":
+			player["shoot_t"] = GameConfig.SHOOT_DURATION
+			player["shot_released"] = false
+			var aps: float = stats.get("aps", 0.0)
+			player["shoot_cd"] = 1.0 / aps if aps > 0.0 else 0.0
+			_spend(GameConfig.SHOOT_COST, GameConfig.SHOOT_REGEN_DELAY)
+		"drink":
+			# checado na hora de executar, inclusive vindo do buffer (como no protótipo)
+			if player["potions"] > 0 and player["hp"] < player["max_hp"]:
+				player["potions"] -= 1
+				player["potions_used"] += 1
+				player["drink_t"] = GameConfig.DRINK_DURATION
+				player["regen_delay"] = GameConfig.DRINK_REGEN_DELAY
+
+func roll(dir: int) -> bool:
+	return _act("roll", dir)
+
+func jump() -> bool:
+	return _act("jump")
+
+func shoot() -> bool:
+	return _act("shoot")
+
+func drink() -> bool:
+	var before: int = player["potions"]
+	_act("drink")
+	return player["potions"] < before
+
+# ---------- atualização ----------
+func update(dt: float) -> Array:
+	events = []
+	if state != "play":
+		return events
+	time += dt
+	var p := player
+	p["invulnerable"] = maxf(0.0, p["invulnerable"] - dt)
+	p["shoot_cd"] = maxf(0.0, p["shoot_cd"] - dt)
+	p["regen_delay"] -= dt
+	if p["regen_delay"] <= 0.0:
+		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.STAMINA_REGEN * dt)
+
+	if p["rolling"]:
+		p["roll_t"] += dt
+		var u := minf(1.0, p["roll_t"] / GameConfig.ROLL_DURATION)
+		p["angle"] = p["roll_from"] + (p["roll_to"] - p["roll_from"]) * (1.0 - pow(1.0 - u, 2.0))
+		if p["roll_t"] >= GameConfig.ROLL_DURATION:
+			p["rolling"] = false
+			p["roll_t"] = 0.0
+	if p["jump_t"] > 0.0:
+		p["jump_t"] -= dt
+		var u2: float = 1.0 - p["jump_t"] / GameConfig.JUMP_DURATION
+		p["z"] = 0.0 if p["jump_t"] <= 0.0 else sin(maxf(0.0, u2) * PI) * GameConfig.JUMP_HEIGHT
+		if p["jump_t"] <= 0.0:
+			p["jump_t"] = 0.0
+	if p["shoot_t"] > 0.0:
+		p["shoot_t"] -= dt
+		if not p["shot_released"] and p["shoot_t"] <= GameConfig.SHOOT_DURATION - GameConfig.SHOOT_RELEASE_AT:
+			p["shot_released"] = true
+			arrows.append({"t": 0.0, "angle": p["angle"], "done": false})
+			events.append({"type": "shot"})
+		if p["shoot_t"] < 0.0:
+			p["shoot_t"] = 0.0
+	if p["drink_t"] > 0.0:
+		p["drink_t"] -= dt
+		if p["drink_t"] <= 0.0:
+			p["drink_t"] = 0.0
+			var before: float = p["hp"]
+			p["hp"] = minf(p["max_hp"], p["hp"] + p["max_hp"] * GameConfig.POTION_HEAL_PERCENT / 100.0)
+			events.append({"type": "heal", "amount": p["hp"] - before})
+	if not buffer.is_empty():
+		buffer["t"] -= dt
+		if not busy() and _ready_for(buffer["cmd"]):
+			var b := buffer
+			buffer = {}
+			_run_command(b["cmd"], b["dir"])
+		elif buffer["t"] <= 0.0:
+			buffer = {}
+
+	_update_arrows(dt)
+	if state != "play":
+		return events
+	_update_enemy(dt)
+	_update_hazards(dt)
+	return events
+
+func _update_arrows(dt: float) -> void:
+	for a in arrows:
+		a["t"] += dt / GameConfig.ARROW_FLIGHT
+		if a["t"] >= 1.0 and not a["done"]:
+			a["done"] = true
+			var weak: bool = enemy["mode"] == "recover"
+			var dmg: float = float(stats["damage"]) * (GameConfig.RECOVER_MULTIPLIER if weak else 1.0)
+			enemy["hp"] -= dmg
+			events.append({"type": "enemyHit", "damage": dmg, "weak": weak})
+	arrows = arrows.filter(func(a): return a["t"] < 1.05)
+	if not enemy["fury"] and enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0 and enemy["hp"] > 0.0:
+		enemy["fury"] = true
+		events.append({"type": "fury"})
+	if enemy["hp"] <= 0.0:
+		enemy["hp"] = 0.0
+		state = "win"
+		hazards = []
+		arrows = []
+		events.append({"type": "win"})
+
+func _speed() -> float:
+	return GameConfig.FURY_SPEED if enemy["fury"] else 1.0
+
+func _update_enemy(dt: float) -> void:
+	var sp := _speed()
+	if enemy["mode"] == "idle":
+		enemy["timer"] -= dt
+		if enemy["timer"] <= 0.0:
+			_start_combo()
+	elif enemy["mode"] == "combo":
+		enemy["combo_t"] += dt
+		while not enemy["steps"].is_empty() and enemy["steps"][0]["at"] * sp <= enemy["combo_t"]:
+			spawn_hazard(enemy["steps"].pop_front())
+		if enemy["steps"].is_empty() and hazards.is_empty():
+			enemy["mode"] = "recover"
+			enemy["timer"] = GameConfig.RECOVER_TIME_FURY if enemy["fury"] else GameConfig.RECOVER_TIME
+			if enemy_def.get("kind", "") == "mob":
+				var rest := maxf(0.0, GameConfig.MOB_ATTACK_INTERVAL * sp - enemy["combo_t"])
+				enemy["timer"] = maxf(GameConfig.MOB_MIN_RECOVER, rest * GameConfig.MOB_RECOVER_SHARE)
+				enemy["between"] = maxf(GameConfig.MOB_MIN_BETWEEN, rest * (1.0 - GameConfig.MOB_RECOVER_SHARE))
+			var regen := _trait("regen_percent")
+			if regen > 0.0:
+				_heal_enemy(enemy["max_hp"] * regen / 100.0)
+	else:
+		enemy["timer"] -= dt
+		if enemy["timer"] <= 0.0:
+			enemy["mode"] = "idle"
+			enemy["timer"] = enemy.get("between", GameConfig.BETWEEN_COMBOS * sp)
+
+func _rand_range(a: float, b: float) -> float:
+	return a + rng.next() * (b - a)
+
+# Padrões do protótipo. A ordem de consumo do RNG é a mesma do JS.
+func _make_combo(i: int) -> Array:
+	var s: Array = []
+	match i:
+		0:
+			for at in [0.0, 1.1, 2.2]:
+				s.append({"at": at, "kind": "beam", "track": true, "width": 0.3})
+		1:
+			s.append({"at": 0.0, "kind": "ring"})
+			s.append({"at": 1.3, "kind": "ring"})
+		2:
+			for at in [0.0, 0.5, 1.0, 1.5]:
+				s.append({"at": at, "kind": "orb", "angle": _rand_range(0.0, TAU)})
+		3:
+			var o := _rand_range(0.0, TAU)
+			for r in [0, 1]:
+				for k in [0, 1, 2]:
+					s.append({"at": r * 1.5, "kind": "beam", "angle": o + (r * PI) / 3.0 + (k * TAU) / 3.0,
+						"width": PI / 6.0, "telegraph": 0.85})
+		4:
+			var d := 1 if rng.next() < 0.5 else -1
+			s.append({"at": 0.0, "kind": "sweep", "dir": d})
+			s.append({"at": 1.7, "kind": "beam", "track": true, "width": 0.3})
+		# ---- mobs (mesma ordem de RNG do JS) ----
+		5:  # golpe duplo
+			s.append({"at": 0.0, "kind": "beam", "track": true, "width": 0.3})
+			s.append({"at": 0.45, "kind": "beam", "track": true, "width": 0.3})
+		6:  # pedras em fila
+			var d6 := 1 if rng.next() < 0.5 else -1
+			var pa: float = player["angle"]
+			for k in range(5):
+				s.append({"at": k * 0.3, "kind": "orb", "angle": pa + d6 * (1.2 - 0.4 * k)})
+		7:  # anel com brecha
+			s.append({"at": 0.0, "kind": "gapring", "gap": player["angle"] + _rand_range(-1.4, 1.4), "gap_width": 0.45})
+		8:  # giro de ida e volta
+			var d8 := 1 if rng.next() < 0.5 else -1
+			s.append({"at": 0.0, "kind": "sweep", "dir": d8})
+			s.append({"at": 0.6, "kind": "sweep", "dir": -d8})
+		9:  # ondas curtas
+			for at in [0.0, 0.75, 1.5]:
+				s.append({"at": at, "kind": "ring"})
+		10:  # cruz
+			var pa10: float = player["angle"]
+			for k in range(4):
+				s.append({"at": 0.0, "kind": "beam", "angle": pa10 + k * PI / 2.0, "width": 0.22})
+			for k in range(4):
+				s.append({"at": 1.0, "kind": "beam", "angle": pa10 + PI / 4.0 + k * PI / 2.0, "width": 0.22})
+		11:  # cerco
+			var pa11: float = player["angle"]
+			for o in [1.1, -1.1, 1.5, -1.5]:
+				s.append({"at": 0.0, "kind": "orb", "angle": pa11 + o})
+			s.append({"at": 0.5, "kind": "orb", "angle": pa11})
+		12:  # mira lenta
+			for pair in [[0.0, 0.9], [0.6, 0.7], [1.1, 0.5]]:
+				s.append({"at": pair[0], "kind": "beam", "track": true, "width": 0.25, "telegraph": pair[1]})
+		13:  # serpente
+			s.append({"at": 0.0, "kind": "sweep", "dir": 1 if rng.next() < 0.5 else -1})
+			s.append({"at": 0.9, "kind": "ring"})
+		14:  # queda de pedra
+			var g14: float = player["angle"] + _rand_range(-1.2, 1.2)
+			s.append({"at": 0.0, "kind": "gapring", "gap": g14, "gap_width": 0.45})
+			s.append({"at": 1.0, "kind": "orb", "angle": g14})
+		15:  # leque
+			var pa15: float = player["angle"]
+			for k in [-2, -1, 0, 1, 2]:
+				s.append({"at": 0.0, "kind": "beam", "angle": pa15 + k * 0.45, "width": 0.15})
+			s.append({"at": 0.7, "kind": "beam", "track": true, "width": 0.25})
+		16:  # espinhos
+			var pa16: float = player["angle"]
+			s.append({"at": 0.0, "kind": "ring"})
+			for o in [0.6, -0.6, 1.2, -1.2]:
+				s.append({"at": 0.3, "kind": "orb", "angle": pa16 + o})
+		17:  # espectro
+			for at in [0.0, 0.5, 1.0]:
+				s.append({"at": at, "kind": "beam", "angle": player["angle"] + _rand_range(-1.0, 1.0), "width": 0.45})
+		18:  # giro duplo
+			var d18 := 1 if rng.next() < 0.5 else -1
+			s.append({"at": 0.0, "kind": "sweep", "dir": d18})
+			s.append({"at": 0.5, "kind": "sweep", "dir": d18})
+		19:  # terremoto
+			s.append({"at": 0.0, "kind": "ring"})
+			s.append({"at": 0.8, "kind": "gapring", "gap": player["angle"] + _rand_range(-1.2, 1.2), "gap_width": 0.45})
+			s.append({"at": 1.6, "kind": "ring"})
+		20:  # eclipse
+			var g20: float = player["angle"] + _rand_range(-1.0, 1.0)
+			s.append({"at": 0.0, "kind": "gapring", "gap": g20, "gap_width": 0.5})
+			s.append({"at": 1.1, "kind": "gapring", "gap": g20 + PI, "gap_width": 0.5})
+		21:  # chuva total
+			var pa21: float = player["angle"]
+			for k in range(8):
+				s.append({"at": 0.0, "kind": "orb", "angle": pa21 + PI / 8.0 + k * PI / 4.0})
+			s.append({"at": 0.6, "kind": "beam", "track": true, "width": 0.3})
+		22:  # giro e feixes
+			s.append({"at": 0.0, "kind": "sweep", "dir": 1 if rng.next() < 0.5 else -1})
+			s.append({"at": 0.8, "kind": "beam", "track": true, "width": 0.3})
+			s.append({"at": 1.4, "kind": "beam", "track": true, "width": 0.3})
+		23:  # coroa
+			var o23 := _rand_range(0.0, TAU)
+			for r in [0, 1]:
+				for k in range(6):
+					s.append({"at": r * 1.2, "kind": "beam", "angle": o23 + r * PI / 6.0 + k * PI / 3.0,
+						"width": PI / 10.0, "telegraph": 0.85})
+		24:  # julgamento
+			s.append({"at": 0.0, "kind": "ring"})
+			s.append({"at": 0.7, "kind": "gapring", "gap": player["angle"] + _rand_range(-1.0, 1.0), "gap_width": 0.45})
+			s.append({"at": 1.5, "kind": "beam", "track": true, "width": 0.3})
+		25:  # tempestade
+			var d25 := 1 if rng.next() < 0.5 else -1
+			var orbs: Array = []
+			for k in range(6):
+				orbs.append({"at": k * 0.25, "kind": "orb", "angle": _rand_range(0.0, TAU)})
+			s.append_array(orbs.slice(0, 2))  # 0 e 0,25
+			s.append({"at": 0.4, "kind": "sweep", "dir": d25})
+			s.append_array(orbs.slice(2))
+	return s
+
+func _start_combo() -> void:
+	var allowed: Array = GameConfig.MOVESETS.get(str(enemy_def.get("id", "")), [0, 1, 2, 3, 4])
+	var i: int
+	while true:
+		i = allowed[int(floor(rng.next() * allowed.size()))]
+		if i != enemy["last_combo"] or allowed.size() == 1:
+			break
+	enemy["last_combo"] = i
+	enemy["signature"] = i == allowed[0]
+	enemy["steps"] = _make_combo(i)
+	enemy["combo_t"] = 0.0
+	enemy["mode"] = "combo"
+	events.append({"type": "combo", "index": i})
+
+## Cria um ataque (usado pelo inimigo e pelos testes).
+func spawn_hazard(s: Dictionary) -> Dictionary:
+	var sp := _speed()
+	var kind: String = s["kind"]
+	var tel_base: float = s.get("telegraph", 0.0)
+	if tel_base == 0.0:
+		tel_base = GameConfig.TELEGRAPH[kind]
+	var h := {"kind": kind, "age": 0.0, "telegraph": tel_base * sp, "done": false, "angle": 0.0, "width": 0.0,
+		"radius": 0.0, "start": 0.0, "dir": 1, "sig": bool(enemy.get("signature", false))}
+	var pa: float = player["angle"]
+	if kind == "beam":
+		h["angle"] = pa if s.get("track", false) else s["angle"]
+		h["width"] = s["width"]
+	elif kind == "orb":
+		h["angle"] = s["angle"]
+	elif kind == "gapring":
+		h["gap"] = s["gap"]
+		h["gap_width"] = s["gap_width"]
+	elif kind == "sweep":
+		var d: int = s["dir"]
+		h["dir"] = d
+		h["start"] = pa - d * 1.3
+		h["angle"] = h["start"]
+	hazards.append(h)
+	events.append({"type": "telegraph", "kind": kind})
+	return h
+
+func _update_hazards(dt: float) -> void:
+	var p := player
+	for h in hazards:
+		h["age"] += dt
+		var live: bool = h["age"] >= h["telegraph"]
+		var kind: String = h["kind"]
+		if kind == "beam" and live and h["age"] < h["telegraph"] + GameConfig.ACTIVE_BEAM:
+			_check(h, angle_distance(p["angle"], h["angle"]) < h["width"], false)
+		if kind == "orb" and live and h["age"] < h["telegraph"] + GameConfig.ACTIVE_ORB:
+			var chord := 2.0 * GameConfig.ORBIT_RADIUS * sin(angle_distance(p["angle"], h["angle"]) / 2.0)
+			_check(h, chord < GameConfig.ORB_HIT_DISTANCE, false)
+		if kind == "ring" and live:
+			h["radius"] = GameConfig.RING_START_RADIUS + ((h["age"] - h["telegraph"]) / GameConfig.RING_EXPAND_TIME) * (GameConfig.ARENA_RADIUS - 40.0)
+			_check(h, absf(h["radius"] - GameConfig.ORBIT_RADIUS) < GameConfig.RING_THICKNESS, true)
+		if kind == "gapring" and live:
+			h["radius"] = GameConfig.RING_START_RADIUS + ((h["age"] - h["telegraph"]) / GameConfig.RING_EXPAND_TIME) * (GameConfig.ARENA_RADIUS - 40.0)
+			var in_gap: bool = angle_distance(p["angle"], h["gap"]) < h["gap_width"]
+			_check(h, absf(h["radius"] - GameConfig.ORBIT_RADIUS) < GameConfig.RING_THICKNESS and not in_gap, false)
+		if kind == "sweep" and live:
+			h["angle"] = h["start"] + h["dir"] * (h["age"] - h["telegraph"]) * GameConfig.SWEEP_SPEED
+			_check(h, angle_distance(p["angle"], h["angle"]) < GameConfig.SWEEP_HIT_ANGLE, true)
+	hazards = hazards.filter(_hazard_alive)
+
+func _hazard_alive(h: Dictionary) -> bool:
+	match h["kind"]:
+		"beam":
+			return h["age"] < h["telegraph"] + 0.3
+		"orb":
+			return h["age"] < h["telegraph"] + 0.35
+		"ring", "gapring":
+			return h["radius"] < GameConfig.ARENA_RADIUS + 20.0
+	return h["age"] < h["telegraph"] + 1.4
+
+func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
+	if not overlap or h["done"] or state != "play":
+		return
+	var p := player
+	if p["rolling"] and p["roll_t"] > GameConfig.PERFECT_MIN and p["roll_t"] < GameConfig.PERFECT_MAX:
+		h["done"] = true
+		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.PERFECT_REFUND)
+		events.append({"type": "perfect"})
+		return
+	if jumpable and p["z"] > GameConfig.JUMP_CLEAR:
+		return
+	_damage_player(h)
+
+func _damage_player(h: Dictionary) -> void:
+	var p := player
+	if p["invulnerable"] > 0.0:
+		return
+	var tier: String = GameConfig.HAZARD_TIER[h["kind"]]
+	if h.get("sig", false) and tier == "normal":
+		tier = GameConfig.SIGNATURE_TIER
+	if enemy_def["kind"] == "mob":
+		tier = GameConfig.MOB_TIER[tier]
+	var dmg: int = enemy_def["damage"][tier]
+	p["hits_taken"] += 1
+	p["hp"] -= dmg
+	p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
+	p["drink_t"] = 0.0  # dano cancela o gole
+	events.append({"type": "playerHit", "damage": dmg, "kind": h["kind"]})
+	var steal := _trait("lifesteal_percent")
+	if steal > 0.0:
+		_heal_enemy(dmg * steal / 100.0)
+	if p["hp"] <= 0.0:
+		p["hp"] = 0.0
+		state = "dead"
+		hazards = []
+		arrows = []
+		events.append({"type": "dead"})
+
+# ---------- características do inimigo ----------
+func _slot() -> String:
+	var parts := str(enemy_def.get("id", "")).split("_")
+	return parts[1] if parts.size() > 1 else "boss"
+
+func _trait(name: String) -> float:
+	return float(GameConfig.TRAITS.get(str(enemy_def.get("id", "")), {}).get(name, 0.0))
+
+func _heal_enemy(amount: float) -> void:
+	var before: float = enemy["hp"]
+	enemy["hp"] = minf(enemy["max_hp"], enemy["hp"] + amount)
+	if enemy["hp"] > before:
+		events.append({"type": "enemyHeal", "amount": enemy["hp"] - before})

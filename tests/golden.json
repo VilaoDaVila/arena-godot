@@ -1,0 +1,924 @@
+{
+ "progression": [
+  {
+   "grade": "C",
+   "upToBoss3": false,
+   "xp": 1200,
+   "xpCenti": 120000,
+   "level": 8,
+   "unspent": 6,
+   "pending": [
+    5
+   ]
+  },
+  {
+   "grade": "C",
+   "upToBoss3": true,
+   "xp": 1020,
+   "xpCenti": 102000,
+   "level": 7,
+   "unspent": 5,
+   "pending": [
+    5
+   ]
+  },
+  {
+   "grade": "B",
+   "upToBoss3": false,
+   "xp": 1440,
+   "xpCenti": 144000,
+   "level": 9,
+   "unspent": 7,
+   "pending": [
+    5
+   ]
+  },
+  {
+   "grade": "B",
+   "upToBoss3": true,
+   "xp": 1224,
+   "xpCenti": 122400,
+   "level": 8,
+   "unspent": 6,
+   "pending": [
+    5
+   ]
+  },
+  {
+   "grade": "A",
+   "upToBoss3": false,
+   "xp": 1620,
+   "xpCenti": 162000,
+   "level": 10,
+   "unspent": 7,
+   "pending": [
+    5,
+    10
+   ]
+  },
+  {
+   "grade": "A",
+   "upToBoss3": true,
+   "xp": 1377,
+   "xpCenti": 137700,
+   "level": 9,
+   "unspent": 7,
+   "pending": [
+    5
+   ]
+  },
+  {
+   "grade": "S",
+   "upToBoss3": false,
+   "xp": 1800,
+   "xpCenti": 180000,
+   "level": 10,
+   "unspent": 7,
+   "pending": [
+    5,
+    10
+   ]
+  },
+  {
+   "grade": "S",
+   "upToBoss3": true,
+   "xp": 1530,
+   "xpCenti": 153000,
+   "level": 9,
+   "unspent": 7,
+   "pending": [
+    5
+   ]
+  }
+ ],
+ "stats": [
+  {
+   "points": {},
+   "weapon": 0,
+   "result": {
+    "hp": 500,
+    "stamina": 500,
+    "damage": 35,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "vit": 6
+   },
+   "weapon": 0,
+   "result": {
+    "hp": 680,
+    "stamina": 500,
+    "damage": 35,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "vig": 6
+   },
+   "weapon": 0,
+   "result": {
+    "hp": 500,
+    "stamina": 650,
+    "damage": 35,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "str": 6
+   },
+   "weapon": 0,
+   "result": {
+    "hp": 500,
+    "stamina": 500,
+    "damage": 49.699999999999996,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "str": 5
+   },
+   "weapon": 1,
+   "result": {
+    "hp": 500,
+    "stamina": 500,
+    "damage": 54.3375,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "vit": 3,
+    "vig": 2,
+    "str": 4
+   },
+   "weapon": 2,
+   "result": {
+    "hp": 590,
+    "stamina": 550,
+    "damage": 59.248,
+    "aps": 0.7
+   }
+  },
+  {
+   "points": {
+    "dex": 4
+   },
+   "weapon": 0,
+   "result": {
+    "hp": 500,
+    "stamina": 500,
+    "damage": 35,
+    "aps": 1.0639999999999998
+   }
+  },
+  {
+   "points": {
+    "dex": 20,
+    "str": 1
+   },
+   "weapon": 1,
+   "result": {
+    "hp": 500,
+    "stamina": 500,
+    "damage": 43.0675,
+    "aps": 1.5
+   }
+  }
+ ],
+ "rng": {
+  "seed42": [
+   0.6011037519201636,
+   0.44829055899754167,
+   0.8524657934904099,
+   0.6697340414393693,
+   0.17481389874592423,
+   0.5265925421845168,
+   0.2732279943302274,
+   0.6247446539346129
+  ]
+ },
+ "battles": [
+  {
+   "name": "roll",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "roll",
+     "dir": 1
+    },
+    {
+     "op": "run",
+     "secs": 0.4
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 350,
+    "potions": 2,
+    "angle": 2.2707963267948967,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": []
+   }
+  },
+  {
+   "name": "shoot",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 471.25,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1465,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "shot",
+     "enemyHit"
+    ]
+   }
+  },
+  {
+   "name": "weak_shot",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "enemy.mode",
+     "value": "recover"
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 471.25,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1418.3333333333333,
+    "fury": false,
+    "enemy_mode": "recover",
+    "events": [
+     "shot",
+     "enemyHit"
+    ]
+   }
+  },
+  {
+   "name": "fury",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "enemy.hp",
+     "value": 1251
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 471.25,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1216,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "shot",
+     "enemyHit"
+    ]
+   }
+  },
+  {
+   "name": "win",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "enemy.hp",
+     "value": 50
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 471.25,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 15,
+    "fury": true,
+    "enemy_mode": "idle",
+    "events": [
+     "fury",
+     "shot",
+     "enemyHit"
+    ]
+   }
+  },
+  {
+   "name": "beam_hit",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.2
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 430,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "perfect",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0.3,
+     "width": 0.5
+    },
+    {
+     "op": "run",
+     "secs": 0.55
+    },
+    {
+     "op": "roll",
+     "dir": 1
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 2.2707963267948967,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "perfect"
+    ]
+   }
+  },
+  {
+   "name": "ring_jump",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "ring"
+    },
+    {
+     "op": "run",
+     "secs": 0.9
+    },
+    {
+     "op": "jump"
+    },
+    {
+     "op": "run",
+     "secs": 1.2
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": []
+   }
+  },
+  {
+   "name": "beam_jump",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 0.6
+    },
+    {
+     "op": "jump"
+    },
+    {
+     "op": "run",
+     "secs": 1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 430,
+    "stamina": 493.75,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "sweep",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "sweep",
+     "dir": 1
+    },
+    {
+     "op": "run",
+     "secs": 2.5
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 370,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "orb",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "orb",
+     "rel_angle": 0
+    },
+    {
+     "op": "run",
+     "secs": 1.5
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 430,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "death",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 60
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.2
+    }
+   ],
+   "expected": {
+    "state": "dead",
+    "player_hp": 0,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit",
+     "dead"
+    ]
+   }
+  },
+  {
+   "name": "drink",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 100
+    },
+    {
+     "op": "drink"
+    },
+    {
+     "op": "run",
+     "secs": 1.1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 300,
+    "stamina": 500,
+    "potions": 1,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "heal"
+    ]
+   }
+  },
+  {
+   "name": "drink_cancel",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 300
+    },
+    {
+     "op": "drink"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.5
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 230,
+    "stamina": 500,
+    "potions": 1,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "drink_buffer",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 100
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 0.15
+    },
+    {
+     "op": "drink"
+    },
+    {
+     "op": "run",
+     "secs": 2
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 300,
+    "stamina": 500,
+    "potions": 1,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1465,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "shot",
+     "enemyHit",
+     "heal"
+    ]
+   }
+  },
+  {
+   "name": "buffer",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.stamina",
+     "value": 0
+    },
+    {
+     "op": "jump"
+    },
+    {
+     "op": "run",
+     "secs": 0.1
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 0,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 32.43844904733588,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": []
+   }
+  },
+  {
+   "name": "seeded_20s",
+   "seed": 42,
+   "ops": [
+    {
+     "op": "run",
+     "secs": 20
+    }
+   ],
+   "expected": {
+    "state": "dead",
+    "player_hp": 0,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "combo",
+    "events": [
+     "combo3",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "playerHit",
+     "combo4",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo0",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "dead"
+    ]
+   }
+  },
+  {
+   "name": "seeded_fury_run",
+   "seed": 42,
+   "ops": [
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 100000
+    },
+    {
+     "op": "set",
+     "key": "player.max_hp",
+     "value": 100000
+    },
+    {
+     "op": "set",
+     "key": "enemy.hp",
+     "value": 1250
+    },
+    {
+     "op": "run",
+     "secs": 60
+    }
+   ],
+   "expected": {
+    "state": "play",
+    "player_hp": 98380,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1250,
+    "fury": false,
+    "enemy_mode": "combo",
+    "events": [
+     "combo3",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "playerHit",
+     "combo4",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo0",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo2",
+     "telegraph",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "telegraph",
+     "combo1",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo4",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo1",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo0",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo2",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "telegraph",
+     "combo4",
+     "telegraph",
+     "playerHit",
+     "telegraph",
+     "playerHit",
+     "combo2",
+     "telegraph"
+    ]
+   }
+  }
+ ]
+}
