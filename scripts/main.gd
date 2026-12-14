@@ -66,9 +66,11 @@ func _update_menu() -> void:
 
 func _new_battle() -> void:
 	var enemy := campaign.current_enemy()
-	# HP cheio a cada luta (aprovado): o Battle sempre começa com o HP máximo.
+	# 14/12/2026: a vida e o frasco passam de um estágio pro outro (Campaign.battle_setup); a fogueira enche.
 	var prog := campaign.progression
-	view.battle = Battle.new(enemy, prog.stats(), null, prog.mods(), campaign.can_revive())
+	var setup := campaign.battle_setup()
+	view.battle = Battle.new(enemy, prog.stats(), null, prog.mods(), campaign.can_revive(),
+		float(setup["start_hp"]), int(setup["potions"]))
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
 	view.campaign_line = "Estágio %s · batalha %d de %d · nível %d" % [["I", "II", "III"][campaign.stage() - 1],
@@ -108,7 +110,8 @@ func _on_battle_end(result: String) -> void:
 	var stage_before := campaign.stage()
 	if result == "win":
 		var bp: Dictionary = view.battle.player
-		var r := campaign.win(Campaign.grade_for(bp["hits_taken"], bp["potions_used"], view.battle.revived))
+		var grade := Campaign.grade_for(bp["hits_taken"], bp["potions_used"], view.battle.revived, bp["perfects"])
+		var r := campaign.win(grade, float(bp["hp"]), int(bp["potions_used"]))
 		var p := campaign.progression
 		var lines: Array = []
 		if r["first_victory"]:
@@ -120,6 +123,8 @@ func _on_battle_end(result: String) -> void:
 			lines.append("SUBIU PARA O NÍVEL %d" % lv)
 		lines.append("Nível %d · %s XP" % [p.level, _xp_text(p.xp())])
 		_auto_points = p.unspent_points > 0 or p.pending_cards > 0
+		if r["bonfire"] and not r["finished"]:
+			lines.append("FOGUEIRA: vida e poções cheias")
 		if p.pending_cards > 0:
 			lines.append("Nova carta para escolher!")
 		if p.unspent_points > 0:
@@ -214,7 +219,11 @@ func _on_event(e: Dictionary) -> void:
 				hitstop = 0.06
 			view.shake = maxf(view.shake, 0.18 if e["weak"] else 0.07)
 			view.fx.append({"k": "hit", "a": 0.0, "big": e["weak"]})
-			_num(e["damage"], "enemy", e["weak"])
+			if e.get("crit", false):
+				_num(e["damage"], "crit", true)
+				view.shake = maxf(view.shake, 0.12)
+			else:
+				_num(e["damage"], "enemy", e["weak"])
 		"playerHit":
 			view.shake = 0.35
 			sfx.play("hurt")

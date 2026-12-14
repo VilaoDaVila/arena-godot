@@ -9,24 +9,31 @@ const XP_BASE := {
 	2: {"mob": 50, "boss": 130},
 	3: {"mob": 64, "boss": 180},
 }
-const GRADE_PERCENT := {"C": 100, "B": 120, "A": 135, "S": 150}
-const XP_TO_NEXT := [90, 112, 135, 158, 180, 202, 225, 248, 270]  # P8 (13/12/2026): x0,9, nível 10 com A em tudo
-const MAX_LEVEL := 10
+const GRADE_PERCENT := {"C": 100, "B": 140, "A": 190, "S": 300}  # 14/12/2026 (antes 100/120/135/150)
+# 14/12/2026: nível máximo 30. Passo = 68 + 4 x (nível - 2). Campanha toda: C ~14, A 22, S 29.
+const XP_TO_NEXT := [68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 152, 156, 160, 164, 168, 172, 176, 180]
+const MAX_LEVEL := 30
 const XP_PRECISION := 100  # centi-XP: tudo inteiro, sem arredondar
 
 # ---- Atributos (documento, seções 5 e 6, escala 5x) ----
 const BASE_HP := 500
 const BASE_STAMINA := 500
 const BASE_DAMAGE := 35.0  # documento: 100; 35 por pedido do usuário (13/12/2026)
-const VIT_HP := 30
-const VIG_STAMINA := 25
-const STR_DAMAGE_PERCENT := 7.0  # P2 (13/12/2026), era 2,5
+# 14/12/2026: 1 ponto por nível até o 30, então cada ponto vale mais ou menos metade (antes 30 / 25 / 7% / 13%).
+const VIT_HP := 15
+const VIG_STAMINA := 13
+const STR_DAMAGE_PERCENT := 3.5
 const POINTS_PER_LEVEL := 1
 # Velocidade de ataque (flechas/s): base 0,7, só a Destreza aumenta, máximo 1,7 (confirmados).
 # Destreza: +13% da base por ponto (PROVISÓRIO); 11 pontos chegam a 1,7.
 const APS_BASE := 0.7
-const DEX_APS_PERCENT := 13.0
-const APS_MAX := 1.5  # P3 (13/12/2026), era 1,7 (inalcançável com 9 pontos)
+const DEX_APS_PERCENT := 9.0
+const APS_MAX := 2.0  # 14/12/2026 (pedido do usuário), era 1,5
+# Crítico (14/12/2026): novo atributo. 5% + 6% por ponto, máximo 65%; o crítico causa o dobro do dano.
+const CRIT_BASE_PERCENT := 5.0
+const CRI_CRIT_PERCENT := 6.0
+const CRIT_MAX_PERCENT := 65.0
+const CRIT_DAMAGE_MULT := 2.0
 const SPECIAL_LEVELS := []  # a escolha especial dos níveis 5 e 10 saiu (cartas, 13/12/2026)
 const WEAPON_BONUS_PERCENT := 15.0
 # PROVISÓRIO: "multiplicative" ou "additive"
@@ -99,7 +106,10 @@ const DRINK_DURATION := 1.0
 const DRINK_REGEN_DELAY := 0.4
 const STAMINA_REGEN := 225.0  # estamina por segundo
 const INPUT_BUFFER := 0.3
-const POTIONS_PER_BATTLE := 2  # confirmado
+const POTIONS_PER_BATTLE := 2  # poções no frasco
+# 14/12/2026: a poção usada só volta depois de 2 estágios inteiros (usou no 1, volta no 4). Fonte Viva tira 1.
+# A fogueira (depois do chefe) e a morte enchem o frasco.
+const POTION_RECHARGE_BATTLES := 2
 const POTION_HEAL_PERCENT := 40.0  # P9 (13/12/2026), era 50
 const RECOVER_MULTIPLIER := 7.0 / 3.0  # PROVISÓRIO
 # P4 (13/12/2026): giro e anel com brecha usam a faixa especial; o padrão-assinatura (1º do moveset)
@@ -150,9 +160,12 @@ const SWEEP_HIT_ANGLE := 0.12
 
 # ---- Campanha (espelha config/campaign.js) ----
 const RESTART_STAGE_ON_DEATH := true  # aprovado: morrer reinicia o estágio
-const FULL_HP_EACH_BATTLE := true  # aprovado: o Battle já começa com HP cheio
+# 14/12/2026 (estilo Dark Souls): a vida NÃO volta entre os estágios de um nível; a fogueira depois do chefe enche tudo.
+const FULL_HP_EACH_BATTLE := false
+const CARD_AFTER_BATTLES := [1, 4]  # carta depois destes estágios de cada nível (só na primeira vitória)
 const PLACEHOLDER_GRADE := "C"  # usado só quando a nota não é informada
 # Nota da vitória (PROVISÓRIO, espelha grade em config/campaign.js):
 # penalidade = golpes recebidos + 2 x poções bebidas; S até 0, A até 2, B até 4, acima disso C.
 const GRADE_POTION_WEIGHT := 2
-const GRADE_MAX_PENALTY := {"S": 0, "A": 2, "B": 4}
+const GRADE_MAX_PENALTY := {"S": 0, "A": 1, "B": 3}  # 14/12/2026 (antes A 2, B 4)
+const GRADE_S_MIN_PERFECTS := 1  # S também exige pelo menos 1 PERFEITO na luta

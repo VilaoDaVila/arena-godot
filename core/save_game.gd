@@ -2,15 +2,16 @@ class_name SaveGame
 extends RefCounted
 ## Salvamento da campanha (14/12/2026). Lógica pura: transforma Campaign em dicionário e volta,
 ## e grava/lê um JSON em user:// (no celular, a pasta de dados do app).
-## Salva: estágio/batalha atual, XP, nível, pontos, cartas, escolha de carta pendente e a Brasa usada.
+## Salva: estágio/batalha atual, XP, nível, pontos, cartas, escolha de carta pendente, a Brasa usada,
+## a vida que passa de um estágio pro outro e o frasco (14/12/2026).
 ## A luta em andamento não é salva: ao voltar, a batalha atual recomeça do início (HP cheio, como sempre).
 
 const PATH := "user://save.json"
-const VERSION := 1
+const VERSION := 2  # 14/12/2026: níveis até 30, Crítico, vida e frasco entre estágios (saves da versão 1 recomeçam)
 
 static func to_dict(c: Campaign) -> Dictionary:
 	return {"version": VERSION, "index": c.index, "revive_used": c.revive_used,
-		"progression": c.progression.snapshot()}
+		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "progression": c.progression.snapshot()}
 
 ## Devolve null se o dicionário não for um save válido.
 static func from_dict(d: Dictionary) -> Campaign:
@@ -22,6 +23,11 @@ static func from_dict(d: Dictionary) -> Campaign:
 	var c := Campaign.new(prog)
 	c.index = clampi(int(d["index"]), 0, c.order.size())
 	c.revive_used = bool(d.get("revive_used", false))
+	c.hp = float(d.get("hp", -1.0))
+	var cd: Variant = d.get("potion_cd", [])
+	if cd is Array:
+		for x in cd:
+			c.potion_cd.append(clampi(int(x), 0, 9))
 	return c
 
 static func save(c: Campaign, path: String = PATH) -> bool:

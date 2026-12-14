@@ -43,7 +43,7 @@ var fx: Array = []
 var nums: Array = []
 const NUM_LIFE := 0.9
 const NUM_COLORS := {"enemy": Color(1, 1, 1), "player": Color(0.93, 0.2, 0.17), "heal": Color(0.36, 0.86, 0.38),
-	"enemy_heal": Color(0.36, 0.86, 0.38)}
+	"enemy_heal": Color(0.36, 0.86, 0.38), "crit": Color(1.0, 0.84, 0.25)}  # crit: crítico em amarelo (14/12/2026)
 # campanha (textos prontos, montados por main.gd)
 var enemy_name := "O GUARDIÃO SEM NOME"
 var campaign_line := ""
@@ -530,7 +530,7 @@ func _draw_numbers() -> void:
 	for n in nums:
 		var u: float = n["a"] / NUM_LIFE
 		var anchor: Variant
-		if n["kind"] == "enemy" or n["kind"] == "enemy_heal":
+		if n["kind"] == "enemy" or n["kind"] == "enemy_heal" or n["kind"] == "crit":
 			anchor = cam.project(CX, CY, BOSS_Z + 60.0)
 		else:
 			var pp := _pos(battle.player["angle"], GameConfig.ORBIT_RADIUS)
@@ -541,9 +541,11 @@ func _draw_numbers() -> void:
 			continue
 		var col: Color = NUM_COLORS[n["kind"]]
 		col.a = 1.0 if u < 0.6 else maxf(0.0, 1.0 - (u - 0.6) / 0.4)
-		var size := 22 if n["big"] else 18
+		var size := (26 if n["kind"] == "crit" else 22) if n["big"] else 18
 		var pop := 1.0 + maxf(0.0, 0.35 - u) * 1.2  # cresce um pouco ao surgir
 		var txt := ("+%d" if n["kind"] == "heal" or n["kind"] == "enemy_heal" else "%d") % roundi(n["v"])
+		if n["kind"] == "crit":
+			txt += "!"
 		var x: float = anchor[0] + n["dx"]
 		var y: float = anchor[1] - u * 40.0
 		var fs := int(size * pop)

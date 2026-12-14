@@ -89,6 +89,7 @@ const ATTRS := [
 	["vig", "Vigor", "+%d estamina"],
 	["str", "Força", "+%s%% de dano"],
 	["dex", "Destreza", "+%s%% vel. de ataque (máx. %s/s)"],
+	["cri", "Crítico", "+%s%% de chance (máx. %s%%), dano x%s"],
 ]
 
 var pause_button: Button
@@ -100,10 +101,11 @@ var _new_game_armed := 0.0  # 1º toque arma, 2º toque (em até 3 s) apaga o pr
 var _help_panel: Control
 var _root: Control
 var _pause_panel: Control
+var _pause_mastery: Label
 var _points_panel: Control
 var _prog: Progression
 var _editable := false
-var _draft := {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+var _draft := {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
 var _cards_panel: Control
 var _cards_box: VBoxContainer
 var _cards_sub: Label
@@ -197,6 +199,9 @@ func blocks(pos: Vector2) -> bool:
 
 func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
+	if on and _prog != null:
+		var m := _prog.average_mastery()
+		_pause_mastery.text = "Maestria média: %s (%s)" % [mastery_letter(m), _num(snappedf(m, 0.01))]
 
 func set_points_badge(prog: Progression) -> void:
 	var n := prog.unspent_points + prog.pending_cards
@@ -270,18 +275,21 @@ func _build_pause_panel() -> void:
 	_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_pause_panel)
 	var frame := FramePanel.new()
-	frame.position = Vector2(60, 190)
-	frame.size = Vector2(240, 230)
+	frame.position = Vector2(60, 180)
+	frame.size = Vector2(240, 262)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_panel.add_child(frame)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 212)
-	box.size = Vector2(200, 190)
+	box.position = Vector2(80, 200)
+	box.size = Vector2(200, 222)
 	box.add_theme_constant_override("separation", 14)
 	_pause_panel.add_child(box)
 	var t := _label("PAUSA", 30, COL_GOLD, "title")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
+	_pause_mastery = _label("", 14, COL_TEXT)
+	_pause_mastery.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_pause_mastery)
 	var cont := _button("CONTINUAR", 17)
 	cont.custom_minimum_size = Vector2(200, 46)
 	cont.pressed.connect(func(): resume_requested.emit())
@@ -380,7 +388,7 @@ func _build_points_panel() -> void:
 func open_points(prog: Progression, editable: bool) -> void:
 	_prog = prog
 	_editable = editable
-	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
 	_cards_panel.visible = false
 	_points_panel.visible = true
 	_refresh()
@@ -411,7 +419,7 @@ func _apply() -> void:
 	for k in _draft:
 		for i in range(_draft[k]):
 			_prog.allocate_point(k)
-	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
 	progress_changed.emit()
 	close_points()  # confirmou: fecha a janela
 
@@ -429,22 +437,25 @@ func _refresh() -> void:
 		xp_line += " / %s" % _num(float(thresholds[p.level + 1]) / GameConfig.XP_PRECISION)
 	else:
 		xp_line += " (nível máximo)"
-	_header.text = "Nível %d  ·  %s" % [p.level, xp_line]
-	_summary.text = "HP %s   Estamina %s   Dano %s\nAtaques por segundo %s" % [_diff(cur["hp"], s["hp"]),
-		_diff(cur["stamina"], s["stamina"]), _diff(cur["damage"], s["damage"]), _diff(cur["aps"], s["aps"])]
+	var m := p.average_mastery()
+	_header.text = "Nível %d  ·  %s\nMaestria média: %s (%s)" % [p.level, xp_line, mastery_letter(m), _num(snappedf(m, 0.01))]
+	_summary.text = "HP %s   Estamina %s   Dano %s\nAtaques/s %s   Crítico %s%%" % [_diff(cur["hp"], s["hp"]),
+		_diff(cur["stamina"], s["stamina"]), _diff(cur["damage"], s["damage"]), _diff(cur["aps"], s["aps"]),
+		_diff(cur["crit"], s["crit"])]
 	if weapon > 0:
 		_summary.text += "\nBônus de arma: %d × %s%%" % [weapon, _num(GameConfig.WEAPON_BONUS_PERCENT)]
 	var avail := _available()
 	_avail.text = "Pontos para distribuir: %d" % avail if _editable else "Pontos guardados: %d" % p.unspent_points
 
 	var per := {"vit": [GameConfig.VIT_HP], "vig": [GameConfig.VIG_STAMINA], "str": [_num(GameConfig.STR_DAMAGE_PERCENT)],
-		"dex": [_num(GameConfig.DEX_APS_PERCENT), _num(GameConfig.APS_MAX)]}
+		"dex": [_num(GameConfig.DEX_APS_PERCENT), _num(GameConfig.APS_MAX)],
+		"cri": [_num(GameConfig.CRI_CRIT_PERCENT), _num(GameConfig.CRIT_MAX_PERCENT + p.mods()["crit_cap_add"]), _num(cur["crit_mult"])]}
 	for a in ATTRS:
 		var k: String = a[0]
 		var r: Dictionary = _rows[k]
 		var extra := "  (+%d)" % _draft[k] if _draft[k] > 0 else ""
 		r["name"].text = "%s: %d%s" % [a[1], p.points[k], extra]
-		r["desc"].text = (a[2] % per[k]) + ("" if k == "dex" else " por ponto")
+		r["desc"].text = (a[2] % per[k]) + ("" if k == "dex" or k == "cri" else " por ponto")
 		r["plus"].visible = _editable
 		r["minus"].visible = _editable
 		r["plus"].disabled = avail <= 0
@@ -454,7 +465,7 @@ func _refresh() -> void:
 	if p.pending_cards > 0:
 		_owned.text += "\nCarta para escolher: toque em VOLTAR e em ATRIBUTOS."
 
-	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] > 0
+	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] + _draft["cri"] > 0
 	_confirm.visible = _editable
 	_confirm.disabled = not has_draft
 	if not _editable:
@@ -514,7 +525,11 @@ func _build_cards_panel() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 
-## Abre a escolha de carta (níveis 3, 5, 7 e 9). Depois da escolha abre os pontos, se houver.
+## Letra da maestria média (arredonda a média: 1,5 = A).
+static func mastery_letter(m: float) -> String:
+	return ["C", "B", "A", "S"][clampi(int(roundf(m)), 0, 3)]
+
+## Abre a escolha de carta (depois dos estágios 1 e 4 de cada nível). Depois da escolha abre os pontos, se houver.
 func open_cards(prog: Progression) -> void:
 	_prog = prog
 	_points_panel.visible = false
@@ -524,9 +539,8 @@ func open_cards(prog: Progression) -> void:
 func _refresh_cards() -> void:
 	var p := _prog
 	var offer := p.get_card_offer()
-	var m := Cartas.mastery(p.round_grades)
-	var letter: String = ["C", "B", "A", "S"][clampi(int(roundf(m)), 0, 3)]
-	_cards_sub.text = "Nível %d  ·  nota média da rodada: %s\nQuanto melhor a nota, mais cartas raras." % [p.level, letter]
+	var m := p.average_mastery()
+	_cards_sub.text = "Nível %d  ·  maestria média: %s\nQuanto melhor a maestria, mais cartas raras." % [p.level, mastery_letter(m)]
 	if p.pending_cards > 1:
 		_cards_sub.text += "\n%d escolhas pendentes" % p.pending_cards
 	for c in _cards_box.get_children():

@@ -8,6 +8,7 @@ static func neutral_mods() -> Dictionary:
 		"potion_heal_add": 0.0, "potions_add": 0.0, "recover_mult_add": 0.0, "low_hp_bonus": 0.0, "double_shot": 0.0,
 		"counter_bonus": 0.0, "shield": 0.0, "perfect_window_mult": 1.0, "perfect_refund_add": 0.0, "lifesteal_flat": 0.0,
 		"revive": 0.0, "perfect_shot": 0.0, "damage_taken_mult": 1.0, "xp_mult": 1.0, "enemy_hp_mult": 1.0,
+		"crit_add": 0.0, "crit_cap_add": 0.0, "crit_damage_add": 0.0, "potion_recharge_add": 0.0,
 	}
 
 ## Soma os efeitos de uma lista de ids (com repetição). "_mult" multiplica; o resto soma.

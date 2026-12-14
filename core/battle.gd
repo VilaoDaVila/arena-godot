@@ -22,8 +22,10 @@ var can_revive := false  # a Brasa que Não Apaga ainda pode salvar neste estág
 var revived := false
 
 ## card_mods: Cartas.combine_mods(...) (vazio = sem cartas). revive_ok: Campaign.can_revive().
+## start_hp: vida com que entra (a vida passa de um estágio pro outro); < 0 = cheia.
+## start_potions: poções prontas no frasco; < 0 = frasco cheio. (Campaign.battle_setup())
 func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: SeededRng = null,
-		card_mods: Dictionary = {}, revive_ok: bool = false) -> void:
+		card_mods: Dictionary = {}, revive_ok: bool = false, start_hp: float = -1.0, start_potions: int = -1) -> void:
 	enemy_def = enemy_definition
 	stats = player_stats
 	rng = rng_source if rng_source != null else SeededRng.new(randi())
@@ -32,16 +34,16 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 	can_revive = revive_ok and mods["revive"] > 0.0
 	player = {
 		"angle": GameConfig.START_ANGLE, "z": 0.0,
-		"hp": float(stats["hp"]), "max_hp": float(stats["hp"]),
+		"hp": float(stats["hp"]) if start_hp < 0.0 else maxf(1.0, minf(float(stats["hp"]), start_hp)), "max_hp": float(stats["hp"]),
 		"stamina": float(stats["stamina"]), "max_stamina": float(stats["stamina"]),
-		"potions": maxi(0, GameConfig.POTIONS_PER_BATTLE + int(mods["potions_add"])),
+		"potions": maxi(0, GameConfig.POTIONS_PER_BATTLE + int(mods["potions_add"])) if start_potions < 0 else start_potions,
 		"shield": int(mods["shield"]),  # golpes que o Escudo de Cinzas ainda anula nesta luta
 		"shots_fired": 0, "counter": false,  # Flecha Dupla / Contra-ataque
 		"invulnerable": 0.0, "perfect_guard": 0.0, "regen_delay": 0.0,
 		"rolling": false, "roll_dir": 1, "roll_t": 0.0, "roll_from": 0.0, "roll_to": 0.0,
 		"jump_t": 0.0, "shoot_t": 0.0, "shot_released": false, "drink_t": 0.0,
 		"shoot_cd": 0.0,  # tempo até poder atirar de novo (1 / ataques por segundo)
-		"hits_taken": 0, "potions_used": 0,  # para a nota da vitória
+		"hits_taken": 0, "potions_used": 0, "perfects": 0,  # para a nota da vitória
 	}
 	var ehp: float = float(enemy_def["hp"]) * mods["enemy_hp_mult"]
 	enemy = {
@@ -191,11 +193,15 @@ func _update_arrows(dt: float) -> void:
 			a["done"] = true
 			var weak: bool = enemy["mode"] == "recover"
 			var low: bool = mods["low_hp_bonus"] > 0.0 and enemy["hp"] < enemy["max_hp"] * CartasConfig.LOW_HP_THRESHOLD / 100.0
+			# crítico (14/12/2026): sorteado quando a flecha acerta (mesma ordem de RNG do JS)
+			var crit_chance: float = float(stats.get("crit", 0.0))
+			var crit: bool = crit_chance > 0.0 and rng.next() * 100.0 < crit_chance
 			var dmg: float = float(stats["damage"]) * a.get("mult", 1.0) \
 				* (GameConfig.RECOVER_MULTIPLIER + mods["recover_mult_add"] if weak else 1.0) \
-				* (1.0 + mods["low_hp_bonus"] / 100.0 if low else 1.0)
+				* (1.0 + mods["low_hp_bonus"] / 100.0 if low else 1.0) \
+				* (float(stats.get("crit_mult", 2.0)) if crit else 1.0)
 			enemy["hp"] -= dmg
-			events.append({"type": "enemyHit", "damage": dmg, "weak": weak, "extra": a.get("extra", false)})
+			events.append({"type": "enemyHit", "damage": dmg, "weak": weak, "extra": a.get("extra", false), "crit": crit})
 			if mods["lifesteal_flat"] > 0.0 and state == "play":
 				var hb: float = player["hp"]
 				player["hp"] = minf(player["max_hp"], player["hp"] + mods["lifesteal_flat"])
@@ -255,8 +261,9 @@ func _make_combo(i: int) -> Array:
 			s.append({"at": 0.0, "kind": "ring"})
 			s.append({"at": 1.3, "kind": "ring"})
 		2:
+			# pedras que miram onde você está quando são lançadas (14/12/2026; antes caíam em qualquer lugar)
 			for at in [0.0, 0.5, 1.0, 1.5]:
-				s.append({"at": at, "kind": "orb", "angle": _rand_range(0.0, TAU)})
+				s.append({"at": at, "kind": "orb", "track": true, "offset": _rand_range(-0.3, 0.3)})
 		3:
 			var o := _rand_range(0.0, TAU)
 			for r in [0, 1]:
@@ -291,11 +298,10 @@ func _make_combo(i: int) -> Array:
 				s.append({"at": 0.0, "kind": "beam", "angle": pa10 + k * PI / 2.0, "width": 0.22})
 			for k in range(4):
 				s.append({"at": 1.0, "kind": "beam", "angle": pa10 + PI / 4.0 + k * PI / 2.0, "width": 0.22})
-		11:  # cerco
-			var pa11: float = player["angle"]
-			for o in [1.1, -1.1, 1.5, -1.5]:
-				s.append({"at": 0.0, "kind": "orb", "angle": pa11 + o})
-			s.append({"at": 0.5, "kind": "orb", "angle": pa11})
+		11:  # cerco: 3 pedras em você e dos lados, depois outra onde você estiver (14/12/2026)
+			for o in [0.0, 0.6, -0.6]:
+				s.append({"at": 0.0, "kind": "orb", "track": true, "offset": o})
+			s.append({"at": 0.5, "kind": "orb", "track": true, "offset": 0.0})
 		12:  # mira lenta
 			for pair in [[0.0, 0.9], [0.6, 0.7], [1.1, 0.5]]:
 				s.append({"at": pair[0], "kind": "beam", "track": true, "width": 0.25, "telegraph": pair[1]})
@@ -312,13 +318,12 @@ func _make_combo(i: int) -> Array:
 				s.append({"at": 0.0, "kind": "beam", "angle": pa15 + k * 0.45, "width": 0.15})
 			s.append({"at": 0.7, "kind": "beam", "track": true, "width": 0.25})
 		16:  # espinhos
-			var pa16: float = player["angle"]
 			s.append({"at": 0.0, "kind": "ring"})
-			for o in [0.6, -0.6, 1.2, -1.2]:
-				s.append({"at": 0.3, "kind": "orb", "angle": pa16 + o})
+			for o in [0.0, 0.5, -0.5]:  # pedras em você e dos lados (14/12/2026)
+				s.append({"at": 0.3, "kind": "orb", "track": true, "offset": o})
 		17:  # espectro
-			for at in [0.0, 0.5, 1.0]:
-				s.append({"at": at, "kind": "beam", "angle": player["angle"] + _rand_range(-1.0, 1.0), "width": 0.45})
+			for at in [0.0, 0.5, 1.0]:  # miram em você com pouca dispersão (14/12/2026)
+				s.append({"at": at, "kind": "beam", "track": true, "offset": _rand_range(-0.3, 0.3), "width": 0.45})
 		18:  # giro duplo
 			var d18 := 1 if rng.next() < 0.5 else -1
 			s.append({"at": 0.0, "kind": "sweep", "dir": d18})
@@ -334,7 +339,7 @@ func _make_combo(i: int) -> Array:
 		21:  # chuva total
 			var pa21: float = player["angle"]
 			for k in range(8):
-				s.append({"at": 0.0, "kind": "orb", "angle": pa21 + PI / 8.0 + k * PI / 4.0})
+				s.append({"at": 0.0, "kind": "orb", "angle": pa21 + k * PI / 4.0})  # uma cai em você (14/12/2026)
 			s.append({"at": 0.6, "kind": "beam", "track": true, "width": 0.3})
 		22:  # giro e feixes
 			s.append({"at": 0.0, "kind": "sweep", "dir": 1 if rng.next() < 0.5 else -1})
@@ -354,7 +359,7 @@ func _make_combo(i: int) -> Array:
 			var d25 := 1 if rng.next() < 0.5 else -1
 			var orbs: Array = []
 			for k in range(6):
-				orbs.append({"at": k * 0.25, "kind": "orb", "angle": _rand_range(0.0, TAU)})
+				orbs.append({"at": k * 0.25, "kind": "orb", "track": true, "offset": _rand_range(-0.4, 0.4)})  # miram em você (14/12/2026)
 			s.append_array(orbs.slice(0, 2))  # 0 e 0,25
 			s.append({"at": 0.4, "kind": "sweep", "dir": d25})
 			s.append_array(orbs.slice(2))
@@ -385,10 +390,10 @@ func spawn_hazard(s: Dictionary) -> Dictionary:
 		"radius": 0.0, "start": 0.0, "dir": 1, "sig": bool(enemy.get("signature", false))}
 	var pa: float = player["angle"]
 	if kind == "beam":
-		h["angle"] = pa if s.get("track", false) else s["angle"]
+		h["angle"] = pa + float(s.get("offset", 0.0)) if s.get("track", false) else s["angle"]
 		h["width"] = s["width"]
 	elif kind == "orb":
-		h["angle"] = s["angle"]
+		h["angle"] = pa + float(s.get("offset", 0.0)) if s.get("track", false) else s["angle"]
 	elif kind == "gapring":
 		h["gap"] = s["gap"]
 		h["gap_width"] = s["gap_width"]
@@ -444,6 +449,7 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 	if p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
 		h["done"] = true
 		p["perfect_guard"] = GameConfig.PERFECT_GUARD
+		p["perfects"] += 1
 		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.PERFECT_REFUND + mods["perfect_refund_add"])
 		events.append({"type": "perfect"})
 		if mods["counter_bonus"] > 0.0:

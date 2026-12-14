@@ -49,19 +49,21 @@ func _test_progression(cases: Array) -> void:
 		_eq(tag + " cartas pendentes", p.pending_cards, int(c["pending_cards"]))
 	# regras pontuais
 	var q := Progression.new()
-	_eq("1ª vitória", q.award_victory("s1_mob1", "A")["xp_awarded"], 59.4)
+	_eq("1ª vitória", q.award_victory("s1_mob1", "A")["xp_awarded"], 83.6)
 	_eq("repetida sem XP", q.award_victory("s1_mob1", "S")["first_victory"], false)
 	var s := Progression.new()
 	for e in GameConfig.enemies():
 		s.award_victory(e["id"], "S")
-	_eq("pontos totais nível 10", s.total_attribute_points(), 10)
-	_eq("cartas pendentes nível 10", s.pending_cards, 4)
+	_eq("pontos totais nível 30", s.total_attribute_points(), 29)
+	_eq("cartas vêm da campanha", s.pending_cards, 0)
+	for i in range(4):
+		s.grant_card()
 	var offer := s.get_card_offer(SeededRng.new(5))
 	_eq("oferta com 3", offer.size(), 3)
 	_eq("oferta guardada", s.get_card_offer(SeededRng.new(9)), offer)
 	s.card_offer = ["braco_firme", "treino", "sangue_poder"]
 	s.pick_card("braco_firme")
-	_eq("carta de atributo", s.points["str"], 3)
+	_eq("carta de atributo", s.points["str"], 6)
 	s.card_offer = ["treino", "sangue_poder", "couro_grosso"]
 	s.pick_card("sangue_poder")
 	_eq("pacto no HP", s.stats()["hp"], 375.0)
@@ -144,7 +146,7 @@ func _set_key(b: Battle, key: String, value) -> void:
 		target[parts[1]] = float(value)
 
 func _test_cards(g: Dictionary) -> void:
-	_eq("26 cartas", CartasConfig.CARDS.size(), 26)
+	_eq("33 cartas", CartasConfig.CARDS.size(), 33)
 	for c in g["stats"]:
 		var pts := {}
 		for k in c["points"]:

@@ -123,8 +123,9 @@ func _init() -> void:
 			_eq("regen valor", first, 24.0)  # 6% de 400
 
 	# nota da vitória
-	for gc in [[0, 0, "S"], [1, 0, "A"], [0, 1, "A"], [3, 0, "B"], [2, 1, "B"], [5, 0, "C"], [1, 2, "C"]]:
-		_eq("nota %d golpes %d poções" % [gc[0], gc[1]], Campaign.grade_for(gc[0], gc[1]), gc[2])
+	# 14/12/2026: S exige 1 PERFEITO; A até 1 de penalidade, B até 3 (golpes, poções, perfeitos, nota)
+	for gc in [[0, 0, 1, "S"], [0, 0, 0, "A"], [1, 0, 3, "A"], [0, 1, 0, "B"], [3, 0, 0, "B"], [1, 1, 0, "B"], [4, 0, 0, "C"], [0, 2, 0, "C"]]:
+		_eq("nota %d golpes %d poções %d perfeitos" % [gc[0], gc[1], gc[2]], Campaign.grade_for(gc[0], gc[1], false, gc[2]), gc[3])
 	var gb := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0), SeededRng.new(7))
 	gb.enemy["timer"] = 1e9
 	gb.spawn_hazard({"kind": "beam", "angle": gb.player["angle"], "width": 0.3})
@@ -155,12 +156,71 @@ func _init() -> void:
 		sh.update(1.0 / 60.0)
 	_eq("escudo não conta golpe", sh.player["hits_taken"], 0)
 	_eq("escudo não tira vida", sh.player["hp"], 500.0)
-	# níveis: pares dão 2 pontos, ímpares 3/5/7/9 dão carta
+	# níveis (14/12/2026): 1 ponto por nível até o 30; as cartas vêm da campanha
 	var lp := Progression.new()
 	for e in GameConfig.enemies():
 		lp.award_victory(e["id"], "S")
-	_eq("pontos no nível 10", lp.unspent_points, 10)
-	_eq("cartas no nível 10", lp.pending_cards, 4)
+	_eq("nível 30 com S", lp.level, 30)
+	_eq("pontos no nível 30", lp.unspent_points, 29)
+	_eq("cartas não vêm do nível", lp.pending_cards, 0)
+
+	# vida entre estágios, fogueira e frasco (14/12/2026)
+	var vc := Campaign.new()
+	_eq("setup inicial", vc.battle_setup(), {"start_hp": 500.0, "potions": 2})
+	vc.win("C", 320.0, 0)
+	_eq("vida passa pro próximo", vc.battle_setup()["start_hp"], 320.0)
+	vc.lose()
+	_eq("morrer enche tudo", vc.battle_setup(), {"start_hp": 500.0, "potions": 2})
+	vc.win("C", 400.0, 1)
+	_eq("poção usada no 1: 1 pronta no 2", vc.battle_setup()["potions"], 1)
+	vc.win("C", 400.0, 1)
+	_eq("0 prontas no 3", vc.battle_setup()["potions"], 0)
+	vc.win("C", 400.0, 0)
+	_eq("a do 1 volta no 4", vc.battle_setup()["potions"], 1)
+	vc.win("C", 100.0, 0)
+	vc.win("C", 90.0, 1)
+	var fr := vc.win("C", 50.0, 0)
+	_eq("chefe: fogueira", fr["bonfire"], true)
+	_eq("fogueira enche tudo", vc.battle_setup()["potions"], 2)
+	_eq("fogueira: vida cheia", vc.battle_setup()["start_hp"], float(vc.progression.stats()["hp"]))
+	var fv := Campaign.new()
+	fv.progression.cards.append("fonte_viva")
+	fv.win("C", 400.0, 2)
+	_eq("Fonte Viva: 0 no 2", fv.battle_setup()["potions"], 0)
+	fv.win("C", 400.0, 0)
+	_eq("Fonte Viva: volta no 3", fv.battle_setup()["potions"], 2)
+	var cc := Campaign.new()
+	var got_cards: Array = []
+	while not cc.finished():
+		var bpos := cc.battle_in_stage()
+		if cc.win("S")["card_granted"]:
+			got_cards.append(bpos)
+	_eq("cartas nos estágios 1 e 4", got_cards, [1, 4, 1, 4, 1, 4])
+	var dc := Campaign.new()
+	dc.win("A")
+	dc.lose()
+	_eq("rejogar não dá outra carta", dc.win("A")["card_granted"], false)
+	var vb := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0), SeededRng.new(1), {}, false, 120.0, 1)
+	_eq("battle começa com a vida e as poções do setup", [vb.player["hp"], vb.player["potions"]], [120.0, 1])
+	# crítico
+	var cs := Stats.compute({}, 0)
+	cs["crit"] = 100.0
+	var crb := Battle.new(GameConfig.enemy_by_id("s1_mob1"), cs, SeededRng.new(1))
+	crb.enemy["timer"] = 1e9
+	crb.shoot()
+	var crit_hit := {}
+	for i in range(60):
+		for e in crb.update(1.0 / 60.0):
+			if e["type"] == "enemyHit":
+				crit_hit = e
+	_eq("crítico dobra o dano", [crit_hit.get("crit"), crit_hit.get("damage")], [true, 70.0])
+	_eq("crítico: máximo 65%", Stats.compute({"cri": 20}, 0)["crit"], 65.0)
+	_eq("Olho do Falcão: teto 75%", Stats.compute({"cri": 20}, 0, Cartas.combine_mods(["olho_falcao"]))["crit"], 75.0)
+	_eq("Ponta Serrilhada: triplo", Stats.compute({}, 0, Cartas.combine_mods(["ponta_serrilhada"]))["crit_mult"], 3.0)
+	# mira: pedras e disparos no lugar do jogador
+	var mb := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0), SeededRng.new(1))
+	var oh := mb.spawn_hazard({"kind": "orb", "track": true, "offset": 0.2})
+	_eq("pedra mira no jogador", is_equal_approx(oh["angle"], mb.player["angle"] + 0.2), true)
 
 	# ritmo: mob começa padrões bem mais seguido que o chefe
 	var counts := {}
@@ -198,7 +258,7 @@ func _init() -> void:
 				if e["type"] == "playerHit" and got == 0:
 					got = int(e["damage"])
 		_eq("faixa %s %s" % [case[0], case[2]], got, case[3])
-	_eq("teto da velocidade 1,5", Stats.compute({"dex": 9}, 0)["aps"], 1.5)
+	_eq("teto da velocidade 2,0", Stats.compute({"dex": 25}, 0)["aps"], 2.0)
 
 	# --- imunidade depois do PERFEITO (14/12, estilo Dark Souls) ---
 	var pg := Battle.new(GameConfig.enemy_by_id(Campaign.new().order[0]), Stats.compute({}, 0), SeededRng.new(3))
@@ -243,21 +303,25 @@ func _init() -> void:
 	sp.cards = ["ponta_afiada", "escudo_cinzas"]
 	sp.pending_cards = 1
 	sp.card_offer = ["treino", "carrasco", "sangue_poder"]
-	sp.round_grades = ["S", "A"]
+	sp.grades = {"s1_mob1": "S", "s1_mob2": "A"}
+	sc.hp = 210.5
+	sc.potion_cd = [0, 2]
 	# passa por JSON de verdade (números viram float)
 	var parsed: Variant = JSON.parse_string(JSON.stringify(SaveGame.to_dict(sc)))
 	var lc: Campaign = SaveGame.from_dict(parsed)
 	_eq("save: carregou", lc != null, true)
 	_eq("save: índice", lc.index, 4)
 	_eq("save: brasa usada", lc.revive_used, true)
+	_eq("save: vida e frasco", [lc.hp, lc.potion_cd], [210.5, [0, 2]])
 	_eq("save: progressão igual", JSON.stringify(lc.progression.snapshot()), JSON.stringify(sp.snapshot()))
 	_eq("save: nível é int", typeof(lc.progression.level), TYPE_INT)
 	_eq("save: stats iguais", lc.progression.stats(), sp.stats())
-	var junk: Campaign = SaveGame.from_dict({"version": 1, "index": 2, "progression": {"round_grades": ["S", "Z", 7], "cards": ["treino", "nao_existe"]}})
-	_eq("save: notas inválidas descartadas", junk.progression.round_grades, ["S"])
+	var junk: Campaign = SaveGame.from_dict({"version": 2, "index": 2, "progression": {"grades": {"s1_mob1": "S", "s1_mob2": "Z", "nao_existe": "A"}, "cards": ["treino", "nao_existe"]}})
+	_eq("save: notas inválidas descartadas", junk.progression.grades, {"s1_mob1": "S"})
+	_eq("save antigo (versão 1) recomeça", SaveGame.from_dict({"version": 1, "index": 3, "progression": {}}), null)
 	_eq("save: carta inexistente descartada", junk.progression.cards, ["treino"])
 	_eq("save: versão errada", SaveGame.from_dict({"version": 99, "index": 0, "progression": {}}), null)
-	_eq("save: sem progressão", SaveGame.from_dict({"version": 1, "index": 0}), null)
+	_eq("save: sem progressão", SaveGame.from_dict({"version": 2, "index": 0}), null)
 	var tpath := "user://teste_save.json"
 	_eq("save: grava", SaveGame.save(sc, tpath), true)
 	_eq("save: grava de novo (sobrescreve)", SaveGame.save(sc, tpath), true)

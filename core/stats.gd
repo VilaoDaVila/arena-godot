@@ -2,7 +2,8 @@ class_name Stats
 extends RefCounted
 ## Atributos derivados. Função pura.
 
-## points: {"vit": int, "vig": int, "str": int, "dex": int}; retorna {"hp","stamina","damage","aps"} (aps = ataques por segundo)
+## points: {"vit", "vig", "str", "dex", "cri"}; retorna {"hp","stamina","damage","aps","crit","crit_mult"}
+## (aps = ataques por segundo; crit = chance de crítico em %; crit_mult = multiplicador do dano no crítico)
 ## card_mods: Cartas.combine_mods(...) (vazio = sem cartas).
 static func compute(points: Dictionary, weapon_bonuses: int = 0, card_mods: Dictionary = {}) -> Dictionary:
 	var m := Cartas.neutral_mods()
@@ -11,6 +12,7 @@ static func compute(points: Dictionary, weapon_bonuses: int = 0, card_mods: Dict
 	var vig: int = points.get("vig", 0)
 	var str_pts: int = points.get("str", 0)
 	var dex: int = points.get("dex", 0)
+	var cri: int = points.get("cri", 0)
 	var hp: float = (GameConfig.BASE_HP + GameConfig.VIT_HP * vit + m["hp_flat"]) * m["hp_mult"]
 	var stamina := GameConfig.BASE_STAMINA + GameConfig.VIG_STAMINA * vig
 	var str_factor := 1.0 + (GameConfig.STR_DAMAGE_PERCENT / 100.0) * str_pts
@@ -21,6 +23,8 @@ static func compute(points: Dictionary, weapon_bonuses: int = 0, card_mods: Dict
 	else:
 		damage = GameConfig.BASE_DAMAGE * (str_factor + weapon_pct * weapon_bonuses)
 	damage *= m["damage_mult"]
-	# o teto vale para a Destreza; o Arco Pesado (aps_mult < 1) reduz depois do teto
-	var aps: float = minf(GameConfig.APS_MAX, GameConfig.APS_BASE * (1.0 + GameConfig.DEX_APS_PERCENT / 100.0 * dex)) * m["aps_mult"]
-	return {"hp": hp, "stamina": stamina, "damage": damage, "aps": aps}
+	# 14/12/2026: o teto (2,0) vale para tudo, cartas incluídas
+	var aps: float = minf(GameConfig.APS_MAX, GameConfig.APS_BASE * (1.0 + GameConfig.DEX_APS_PERCENT / 100.0 * dex) * m["aps_mult"])
+	var crit: float = minf(GameConfig.CRIT_MAX_PERCENT + m["crit_cap_add"], GameConfig.CRIT_BASE_PERCENT + GameConfig.CRI_CRIT_PERCENT * cri + m["crit_add"])
+	var crit_mult: float = GameConfig.CRIT_DAMAGE_MULT + m["crit_damage_add"]
+	return {"hp": hp, "stamina": stamina, "damage": damage, "aps": aps, "crit": crit, "crit_mult": crit_mult}
