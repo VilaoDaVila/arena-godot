@@ -182,9 +182,20 @@ func _draw_floor() -> void:
 func _ground_hazards() -> void:
 	var ar := GameConfig.ARENA_RADIUS
 	var pr := GameConfig.ORBIT_RADIUS
+	# Golpe seguinte de um padrão: se já há outro golpe ativo, o aviso pisca mais forte e mais grosso,
+	# para não se perder enquanto o jogador rola do primeiro (só visual; as regras não mudam).
+	var any_live := false
+	for h0 in battle.hazards:
+		if h0["age"] >= h0["telegraph"]:
+			any_live = true
 	for h in battle.hazards:
 		var live: bool = h["age"] >= h["telegraph"]
 		var u := minf(1.0, h["age"] / h["telegraph"])
+		var wk := 1.0  # espessura extra do aviso do golpe seguinte
+		if any_live and not live:
+			var pulse := 0.5 + 0.5 * sin(h["age"] * 22.0)
+			u = minf(1.0, 0.55 + 0.45 * u) * (0.75 + 0.25 * pulse)
+			wk = 1.6 + 0.4 * pulse
 		match h["kind"]:
 			"beam":
 				var pts: Array = [Vector2(CX, CY)]
@@ -196,7 +207,7 @@ func _ground_hazards() -> void:
 					var col := Color(1.0, 0.35, 0.24, 0.35 + 0.55 * u)
 					var i := 0
 					while i + 1 < p.size():
-						draw_line(p[i], p[i + 1], col, 4.0)
+						draw_line(p[i], p[i + 1], col, 4.0 * wk)
 						i += 2
 			"gapring":
 				if not live:  # aviso em roxo, com a brecha marcada em verde
@@ -205,7 +216,7 @@ func _ground_hazards() -> void:
 					var gcol := Color(0.75, 0.35, 1.0, 0.35 + 0.55 * u)
 					var j := 0
 					while j + 1 < gp.size():
-						draw_line(gp[j], gp[j + 1], gcol, 5.0)
+						draw_line(gp[j], gp[j + 1], gcol, 5.0 * wk)
 						j += 2
 					_line(_arc(pr, h["gap"] - gw, h["gap"] + gw, 10), Color(0.4, 1.0, 0.5, 0.4 + 0.5 * u), 4.0)
 			"orb":
@@ -214,7 +225,7 @@ func _ground_hazards() -> void:
 					Color(1.0, 0.47, 0.27, 0.85) if live else Color(0.86, 0.16, 0.12, 0.15 + 0.3 * u))
 			"sweep":
 				var a: float = h["angle"] if live else h["start"]
-				_poly(_quad(a, 5.0 if live else 3.0), Color(1.0, 0.35, 0.2, 0.9) if live else Color(0.86, 0.16, 0.12, 0.3 + 0.5 * u))
+				_poly(_quad(a, 5.0 if live else 3.0 * wk), Color(1.0, 0.35, 0.2, 0.9) if live else Color(0.86, 0.16, 0.12, 0.3 + 0.5 * u))
 
 func _standing_hazards() -> void:
 	var ar := GameConfig.ARENA_RADIUS

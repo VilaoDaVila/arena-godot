@@ -8,12 +8,75 @@ signal pause_requested
 signal resume_requested
 signal points_closed
 signal start_requested
+signal progress_changed  # pontos distribuídos ou carta escolhida: hora de salvar
+signal new_game_requested
 
 ## Painel desenhado com o estilo da arena (UIStyle.panel).
 class FramePanel extends Control:
 	var fill := Color(UIStyle.STONE, 0.95)
 	func _draw() -> void:
 		UIStyle.panel(self, Rect2(Vector2.ZERO, size), fill)
+
+## Contorno das cartas de Pacto: borda dupla com espinhos e um símbolo sorteado (só apresentação).
+class PactFrame extends Control:
+	const RED := Color("#d2412b")
+	const SYMBOLS := 6
+	var symbol := 0
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var inner := r.grow(-5.0)
+		draw_rect(inner, Color(RED, 0.55), false, 1.0)
+		# espinhos nas bordas de cima e de baixo
+		var n := 9
+		for i in range(n):
+			var x := r.position.x + 18.0 + i * (r.size.x - 36.0) / (n - 1)
+			for side in [0.0, 1.0]:
+				var y0: float = r.position.y + side * r.size.y
+				var d: float = 1.0 if side == 0.0 else -1.0
+				draw_colored_polygon(PackedVector2Array([Vector2(x - 3, y0), Vector2(x + 3, y0), Vector2(x, y0 + 7.0 * d)]), Color(RED, 0.8))
+		# cantos em losango
+		for c in [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]:
+			UIStyle.diamond(self, c, 4.0, RED)
+		# símbolo à direita
+		_symbol(Vector2(size.x - 40.0, size.y * 0.5), 24.0, Color(RED, 0.95), 2.0)
+
+	func _symbol(c: Vector2, r: float, col: Color, w: float) -> void:
+		match symbol:
+			0:  # olho cortado
+				_arc(c, r, -2.6, -0.54, col, w); _arc(c, r, 0.54, 2.6, col, w)
+				draw_circle(c, r * 0.28, col)
+				draw_line(c + Vector2(-r, r), c + Vector2(r, -r), col, w)
+			1:  # três luas
+				for k in range(3):
+					var p := c + Vector2.from_angle(-PI / 2 + k * TAU / 3) * r * 0.55
+					_arc(p, r * 0.38, 0.6 + k * TAU / 3, 0.6 + k * TAU / 3 + 3.6, col, w)
+				draw_circle(c, r * 0.12, col)
+			2:  # flecha quebrada em círculo
+				_arc(c, r, 0.0, TAU, col, w)
+				draw_line(c + Vector2(0, r * 0.8), c + Vector2(0, r * 0.05), col, w)
+				draw_line(c + Vector2(r * 0.18, -r * 0.05), c + Vector2(r * 0.18, -r * 0.8), col, w)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.18, -r), c + Vector2(r * 0.42, -r * 0.6), c + Vector2(-r * 0.06, -r * 0.6)]), col)
+			3:  # ampulheta com raios
+				var pts := PackedVector2Array([c + Vector2(-r * 0.6, -r), c + Vector2(r * 0.6, -r), c + Vector2(-r * 0.6, r), c + Vector2(r * 0.6, r), c + Vector2(-r * 0.6, -r)])
+				draw_polyline(pts, col, w)
+				for k in [-1.0, 1.0]:
+					draw_line(c + Vector2(k * r * 0.5, 0), c + Vector2(k * r, 0), col, w)
+			4:  # gota com espinhos
+				_arc(c + Vector2(0, r * 0.25), r * 0.6, 0.0, TAU, col, w)
+				draw_line(c + Vector2(-r * 0.42, -r * 0.05), c + Vector2(0, -r), col, w)
+				draw_line(c + Vector2(r * 0.42, -r * 0.05), c + Vector2(0, -r), col, w)
+				for k in range(4):
+					var a := PI * 0.15 + k * PI * 0.23
+					var e := c + Vector2(0, r * 0.25) + Vector2.from_angle(a) * r * 0.6
+					draw_line(e, e + Vector2.from_angle(a) * r * 0.35, col, w)
+			_:  # coroa invertida
+				draw_polyline(PackedVector2Array([c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.5, r * 0.6), c + Vector2(0, -r * 0.1),
+					c + Vector2(r * 0.5, r * 0.6), c + Vector2(r, -r * 0.5), c + Vector2(-r, -r * 0.5)]), col, w)
+				for k in [-0.5, 0.0, 0.5]:
+					draw_circle(c + Vector2(r * k * 2.0, -r * 0.85), r * 0.12, col)
+
+	func _arc(c: Vector2, r: float, a0: float, a1: float, col: Color, w: float) -> void:
+		draw_arc(c, r, a0, a1, 24, col, w, true)
 
 const W := 360.0
 const H := 640.0
@@ -32,6 +95,8 @@ var pause_button: Button
 var points_button: Button
 var start_button: Button
 var help_button: Button
+var new_game_button: Button
+var _new_game_armed := 0.0  # 1º toque arma, 2º toque (em até 3 s) apaga o progresso
 var _help_panel: Control
 var _root: Control
 var _pause_panel: Control
@@ -82,6 +147,12 @@ func _ready() -> void:
 	help_button.pressed.connect(func(): _help_panel.visible = true)
 	_root.add_child(help_button)
 
+	new_game_button = _button("NOVO JOGO", 12)
+	new_game_button.size = Vector2(180, 30)
+	new_game_button.position = Vector2((W - 180) / 2.0, 604)
+	new_game_button.pressed.connect(_on_new_game)
+	_root.add_child(new_game_button)
+
 	_build_help_panel()
 	_build_pause_panel()
 	_build_points_panel()
@@ -102,6 +173,7 @@ func hide_all() -> void:
 	points_button.visible = false
 	start_button.visible = false
 	help_button.visible = false
+	new_game_button.visible = false
 	_help_panel.visible = false
 	_pause_panel.visible = false
 	_points_panel.visible = false
@@ -118,7 +190,7 @@ func is_pause_open() -> bool:
 func blocks(pos: Vector2) -> bool:
 	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible:
 		return true
-	for b in [pause_button, points_button, start_button, help_button]:
+	for b in [pause_button, points_button, start_button, help_button, new_game_button]:
 		if b.visible and Rect2(b.position, b.size).grow(6).has_point(pos):
 			return true
 	return false
@@ -136,6 +208,23 @@ func open_rewards(prog: Progression) -> void:
 		open_cards(prog)
 	else:
 		open_points(prog, true)
+
+# ---------- novo jogo ----------
+func _on_new_game() -> void:
+	if _new_game_armed > 0.0:
+		_new_game_armed = 0.0
+		new_game_button.text = "NOVO JOGO"
+		new_game_requested.emit()
+		return
+	_new_game_armed = 3.0
+	new_game_button.text = "TOQUE DE NOVO PARA APAGAR"
+
+func _process(delta: float) -> void:
+	if _new_game_armed > 0.0:
+		_new_game_armed -= delta
+		if _new_game_armed <= 0.0 or not new_game_button.visible:
+			_new_game_armed = 0.0
+			new_game_button.text = "NOVO JOGO"
 
 # ---------- como jogar ----------
 func _build_help_panel() -> void:
@@ -323,6 +412,7 @@ func _apply() -> void:
 		for i in range(_draft[k]):
 			_prog.allocate_point(k)
 	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0}
+	progress_changed.emit()
 	close_points()  # confirmou: fecha a janela
 
 func _refresh() -> void:
@@ -441,7 +531,15 @@ func _refresh_cards() -> void:
 		_cards_sub.text += "\n%d escolhas pendentes" % p.pending_cards
 	for c in _cards_box.get_children():
 		c.queue_free()
+	# o Pacto sempre aparece primeiro (só a ordem na tela; o sorteio não muda)
+	var shown: Array = []
 	for id in offer:
+		if CartasConfig.by_id(id)["rarity"] == "pact":
+			shown.append(id)
+	for id in offer:
+		if not shown.has(id):
+			shown.append(id)
+	for id in shown:
 		_cards_box.add_child(_card_button(CartasConfig.by_id(id)))
 
 func _card_button(card: Dictionary) -> Button:
@@ -469,12 +567,30 @@ func _card_button(card: Dictionary) -> Button:
 		v.add_child(l)
 	b.add_child(v)
 	var id: String = card["id"]
+	if card["rarity"] == "pact":
+		var fr := PactFrame.new()
+		fr.symbol = _pact_symbol(id)
+		fr.size = b.custom_minimum_size
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(fr)
+		tx.custom_minimum_size = Vector2(W - 124, 0)  # o texto não passa por cima do símbolo
+		v.size = Vector2(W - 124, 98)
+		b.add_theme_stylebox_override("normal", UIStyle._box(Color("#241216", 0.98), col, 2))
 	b.pressed.connect(func(): _pick(id))
 	return b
+
+## Símbolo do Pacto: sorteado uma vez por oferta (reabrir a tela mostra o mesmo).
+var _pact_symbols := {}
+func _pact_symbol(id: String) -> int:
+	var key := "%s|%s" % [id, str(_prog.card_offer)]
+	if not _pact_symbols.has(key):
+		_pact_symbols[key] = randi() % PactFrame.SYMBOLS
+	return _pact_symbols[key]
 
 func _pick(id: String) -> void:
 	if not _prog.pick_card(id):
 		return
+	progress_changed.emit()
 	if _prog.pending_cards > 0:
 		_refresh_cards()
 		return

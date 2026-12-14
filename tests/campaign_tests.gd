@@ -200,5 +200,76 @@ func _init() -> void:
 		_eq("faixa %s %s" % [case[0], case[2]], got, case[3])
 	_eq("teto da velocidade 1,5", Stats.compute({"dex": 9}, 0)["aps"], 1.5)
 
+	# --- imunidade depois do PERFEITO (14/12, estilo Dark Souls) ---
+	var pg := Battle.new(GameConfig.enemy_by_id(Campaign.new().order[0]), Stats.compute({}, 0), SeededRng.new(3))
+	pg.enemy["timer"] = 1e9
+	pg.spawn_hazard({"kind": "beam", "angle": pg.player["angle"] + 0.3, "width": 0.5})
+	var gev := []
+	for i in range(33): pg.update(1.0 / 60.0)
+	pg.roll(1)
+	for i in range(12): gev.append_array(pg.update(1.0 / 60.0))
+	_eq("guarda: houve PERFEITO", gev.any(func(e): return e["type"] == "perfect"), true)
+	pg.spawn_hazard({"kind": "beam", "angle": pg.player["angle"], "width": 0.5, "telegraph": 0.01})
+	gev = []
+	for i in range(12): gev.append_array(pg.update(1.0 / 60.0))
+	_eq("guarda: 2º golpe colado não acerta", gev.any(func(e): return e["type"] == "playerHit"), false)
+	for i in range(18): pg.update(1.0 / 60.0)
+	pg.spawn_hazard({"kind": "beam", "angle": pg.player["angle"], "width": 0.5, "telegraph": 0.01})
+	gev = []
+	for i in range(12): gev.append_array(pg.update(1.0 / 60.0))
+	_eq("guarda: depois de 0,5 s acerta", gev.any(func(e): return e["type"] == "playerHit"), true)
+
+	var ib := Battle.new(GameConfig.enemy_by_id(Campaign.new().order[0]), Stats.compute({}, 0), SeededRng.new(3))
+	ib.enemy["timer"] = 1e9
+	ib.player["invulnerable"] = 1.0
+	ib.spawn_hazard({"kind": "beam", "angle": ib.player["angle"] + 0.3, "width": 0.5})
+	for i in range(33): ib.update(1.0 / 60.0)
+	ib.roll(1)
+	var iev := []
+	for i in range(18): iev.append_array(ib.update(1.0 / 60.0))
+	_eq("sem PERFEITO piscando após dano", iev.any(func(e): return e["type"] == "perfect" or e["type"] == "playerHit"), false)
+
+	# --- save (14/12) ---
+	var sc := Campaign.new()
+	sc.index = 4
+	sc.revive_used = true
+	var sp := sc.progression
+	sp.xp_centi = 12345
+	sp.level = 5
+	for k in sp.points:
+		sp.points[k] = 1
+	sp.points["dex"] = 3
+	sp.unspent_points = 2
+	sp.cards = ["ponta_afiada", "escudo_cinzas"]
+	sp.pending_cards = 1
+	sp.card_offer = ["treino", "carrasco", "sangue_poder"]
+	sp.round_grades = ["S", "A"]
+	# passa por JSON de verdade (números viram float)
+	var parsed: Variant = JSON.parse_string(JSON.stringify(SaveGame.to_dict(sc)))
+	var lc: Campaign = SaveGame.from_dict(parsed)
+	_eq("save: carregou", lc != null, true)
+	_eq("save: índice", lc.index, 4)
+	_eq("save: brasa usada", lc.revive_used, true)
+	_eq("save: progressão igual", JSON.stringify(lc.progression.snapshot()), JSON.stringify(sp.snapshot()))
+	_eq("save: nível é int", typeof(lc.progression.level), TYPE_INT)
+	_eq("save: stats iguais", lc.progression.stats(), sp.stats())
+	var junk: Campaign = SaveGame.from_dict({"version": 1, "index": 2, "progression": {"round_grades": ["S", "Z", 7], "cards": ["treino", "nao_existe"]}})
+	_eq("save: notas inválidas descartadas", junk.progression.round_grades, ["S"])
+	_eq("save: carta inexistente descartada", junk.progression.cards, ["treino"])
+	_eq("save: versão errada", SaveGame.from_dict({"version": 99, "index": 0, "progression": {}}), null)
+	_eq("save: sem progressão", SaveGame.from_dict({"version": 1, "index": 0}), null)
+	var tpath := "user://teste_save.json"
+	_eq("save: grava", SaveGame.save(sc, tpath), true)
+	_eq("save: grava de novo (sobrescreve)", SaveGame.save(sc, tpath), true)
+	var fc := SaveGame.load_campaign(tpath)
+	_eq("save: lê do disco", fc != null and fc.index == 4, true)
+	var bad := FileAccess.open(tpath, FileAccess.WRITE)
+	bad.store_string("{lixo")
+	bad.close()
+	_eq("save: corrompido vira null", SaveGame.load_campaign(tpath), null)
+	SaveGame.erase(tpath)
+	_eq("save: apagado", SaveGame.exists(tpath), false)
+	_eq("save: sem arquivo vira null", SaveGame.load_campaign(tpath), null)
+
 	print("\n%d verificações, %d falhas" % [checks, failures])
 	quit(1 if failures > 0 else 0)

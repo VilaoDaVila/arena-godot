@@ -111,11 +111,26 @@ func snapshot() -> Dictionary:
 		"unspent_points": unspent_points, "defeated": defeated.duplicate(), "cards": cards.duplicate(),
 		"pending_cards": pending_cards, "card_offer": card_offer.duplicate(), "round_grades": round_grades.duplicate()}
 
+## Reconstrói a partir de snapshot() (também de um JSON lido do disco, onde todo número vira float).
 static func from_snapshot(s: Dictionary) -> Progression:
 	var p := Progression.new()
-	p.xp_centi = s["xp_centi"]; p.level = s["level"]; p.points = s["points"].duplicate()
-	p.weapon_bonuses = s["weapon_bonuses"]; p.unspent_points = s["unspent_points"]
-	p.defeated = s["defeated"].duplicate()
-	p.cards = s.get("cards", []).duplicate(); p.pending_cards = s.get("pending_cards", 0)
-	p.card_offer = s.get("card_offer", []).duplicate(); p.round_grades = s.get("round_grades", []).duplicate()
+	p.xp_centi = int(s.get("xp_centi", 0))
+	p.level = clampi(int(s.get("level", 1)), 1, GameConfig.MAX_LEVEL)
+	var pts: Dictionary = s.get("points", {})
+	for k in p.points:
+		p.points[k] = int(pts.get(k, 0))
+	p.weapon_bonuses = int(s.get("weapon_bonuses", 0))
+	p.unspent_points = int(s.get("unspent_points", 0))
+	p.defeated = _strings(s.get("defeated", []))
+	p.cards = _strings(s.get("cards", [])).filter(func(id): return not CartasConfig.by_id(id).is_empty())
+	p.pending_cards = int(s.get("pending_cards", 0))
+	p.card_offer = _strings(s.get("card_offer", [])).filter(func(id): return not CartasConfig.by_id(id).is_empty())
+	p.round_grades = _strings(s.get("round_grades", [])).filter(func(g): return CartasConfig.GRADE_VALUE.has(g))
 	return p
+
+static func _strings(a: Variant) -> Array:
+	var out: Array = []
+	if a is Array:
+		for x in a:
+			out.append(str(x))
+	return out

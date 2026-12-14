@@ -119,6 +119,7 @@ func _give_levels() -> void:
 var _actions: Array
 
 func _initialize() -> void:
+	SaveGame.erase()  # roteiro sempre começa de um jogo novo
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	_actions = script()

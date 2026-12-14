@@ -1,0 +1,55 @@
+class_name SaveGame
+extends RefCounted
+## Salvamento da campanha (14/12/2026). Lógica pura: transforma Campaign em dicionário e volta,
+## e grava/lê um JSON em user:// (no celular, a pasta de dados do app).
+## Salva: estágio/batalha atual, XP, nível, pontos, cartas, escolha de carta pendente e a Brasa usada.
+## A luta em andamento não é salva: ao voltar, a batalha atual recomeça do início (HP cheio, como sempre).
+
+const PATH := "user://save.json"
+const VERSION := 1
+
+static func to_dict(c: Campaign) -> Dictionary:
+	return {"version": VERSION, "index": c.index, "revive_used": c.revive_used,
+		"progression": c.progression.snapshot()}
+
+## Devolve null se o dicionário não for um save válido.
+static func from_dict(d: Dictionary) -> Campaign:
+	if int(d.get("version", 0)) != VERSION or not d.has("progression") or not d.has("index"):
+		return null
+	var prog := Progression.from_snapshot(d["progression"])
+	if prog == null:
+		return null
+	var c := Campaign.new(prog)
+	c.index = clampi(int(d["index"]), 0, c.order.size())
+	c.revive_used = bool(d.get("revive_used", false))
+	return c
+
+static func save(c: Campaign, path: String = PATH) -> bool:
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_error("Não consegui salvar em " + tmp)
+		return false
+	f.store_string(JSON.stringify(to_dict(c)))
+	f.close()
+	# grava num arquivo temporário e troca no fim: um corte no meio não estraga o save anterior
+	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	return err == OK
+
+## Campanha salva, ou null se não há save (ou ele está corrompido).
+static func load_campaign(path: String = PATH) -> Campaign:
+	if not FileAccess.file_exists(path):
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	var data: Variant = JSON.parse_string(text)
+	if not (data is Dictionary):
+		push_warning("Save inválido, começando do zero: " + path)
+		return null
+	return from_dict(data)
+
+static func exists(path: String = PATH) -> bool:
+	return FileAccess.file_exists(path)
+
+static func erase(path: String = PATH) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

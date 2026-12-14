@@ -37,7 +37,7 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 		"potions": maxi(0, GameConfig.POTIONS_PER_BATTLE + int(mods["potions_add"])),
 		"shield": int(mods["shield"]),  # golpes que o Escudo de Cinzas ainda anula nesta luta
 		"shots_fired": 0, "counter": false,  # Flecha Dupla / Contra-ataque
-		"invulnerable": 0.0, "regen_delay": 0.0,
+		"invulnerable": 0.0, "perfect_guard": 0.0, "regen_delay": 0.0,
 		"rolling": false, "roll_dir": 1, "roll_t": 0.0, "roll_from": 0.0, "roll_to": 0.0,
 		"jump_t": 0.0, "shoot_t": 0.0, "shot_released": false, "drink_t": 0.0,
 		"shoot_cd": 0.0,  # tempo até poder atirar de novo (1 / ataques por segundo)
@@ -127,6 +127,7 @@ func update(dt: float) -> Array:
 	time += dt
 	var p := player
 	p["invulnerable"] = maxf(0.0, p["invulnerable"] - dt)
+	p["perfect_guard"] = maxf(0.0, p["perfect_guard"] - dt)
 	p["shoot_cd"] = maxf(0.0, p["shoot_cd"] - dt)
 	p["regen_delay"] -= dt
 	if p["regen_delay"] <= 0.0:
@@ -438,8 +439,11 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 		return
 	var p := player
 	var w := perfect_window()
+	if p["invulnerable"] > 0.0:  # piscando depois de tomar dano não há PERFEITO: o golpe só passa (14/12/2026)
+		return
 	if p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
 		h["done"] = true
+		p["perfect_guard"] = GameConfig.PERFECT_GUARD
 		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.PERFECT_REFUND + mods["perfect_refund_add"])
 		events.append({"type": "perfect"})
 		if mods["counter_bonus"] > 0.0:
@@ -460,7 +464,7 @@ func perfect_window() -> Array:
 
 func _damage_player(h: Dictionary) -> void:
 	var p := player
-	if p["invulnerable"] > 0.0:
+	if p["invulnerable"] > 0.0 or p["perfect_guard"] > 0.0:  # imunidade após dano ou após PERFEITO
 		return
 	if p["shield"] > 0:  # Escudo de Cinzas: anula o golpe e não conta para a nota
 		p["shield"] -= 1

@@ -7,7 +7,7 @@ const SWIPE_MIN := 22.0
 @onready var view: BattleView = $View
 
 var state := "title"  # "title" | "play" | "dead" | "win" | "done"
-var campaign := Campaign.new()
+var campaign: Campaign = _load_or_new()
 var paused := false
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
@@ -28,7 +28,26 @@ func _ready() -> void:
 	menu.start_requested.connect(func():
 		if state == "title":
 			_menu_start())
+	menu.progress_changed.connect(_save)
+	menu.new_game_requested.connect(_new_game)
 	_new_battle()
+
+# ---------- salvamento (SaveGame) ----------
+static func _load_or_new() -> Campaign:
+	var c := SaveGame.load_campaign()
+	return c if c != null else Campaign.new()
+
+func _save() -> void:
+	SaveGame.save(campaign)
+
+## Apaga o save e volta ao título com uma campanha nova.
+func _new_game() -> void:
+	SaveGame.erase()
+	campaign = Campaign.new()
+	_save()
+	_new_battle()
+	state = "title"
+	end_t = 0.0
 
 func _set_paused(on: bool) -> void:
 	paused = on and state == "play"
@@ -43,6 +62,7 @@ func _update_menu() -> void:
 	var between := state == "title" or ((state == "win" or state == "dead") and end_t > 1.2)
 	menu.points_button.visible = between and not overlay
 	menu.set_title_mode(state == "title" and not overlay)
+	menu.new_game_button.visible = state == "title" and not overlay and (campaign.index > 0 or campaign.progression.level > 1)
 
 func _new_battle() -> void:
 	var enemy := campaign.current_enemy()
@@ -106,8 +126,10 @@ func _on_battle_end(result: String) -> void:
 			lines.append("Pontos a distribuir: %d" % p.unspent_points)
 		view.result_lines = lines
 		state = "done" if r["finished"] else "win"
+		_save()
 	else:
 		campaign.lose()
+		_save()
 		view.result_lines = ["De volta ao início do estágio %s" % ["I", "II", "III"][stage_before - 1]]
 		view.result_grade = ""
 		state = "dead"
@@ -121,7 +143,8 @@ func _say(t: String) -> void:
 
 func _menu_start() -> bool:
 	if state == "done" and end_t > 1.2:
-		campaign = Campaign.new()  # ainda não há salvamento: recomeça do zero
+		campaign = Campaign.new()  # campanha concluída: recomeça do zero (e o save também)
+		_save()
 		_new_battle()
 		state = "title"
 		return true

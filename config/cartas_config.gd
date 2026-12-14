@@ -44,7 +44,7 @@ const CARDS := [
 	{"id": "pocao_encorpada", "name": "Poção Encorpada", "category": "defesa", "rarity": "common", "text": "A poção cura 50% em vez de 40%", "mods": {"potion_heal_add": 10.0}},
 	{"id": "folego_brasa", "name": "Fôlego de Brasa", "category": "defesa", "rarity": "common", "text": "A estamina recupera 20% mais rápido", "mods": {"stamina_regen_mult": 1.2}},
 	{"id": "escudo_cinzas", "name": "Escudo de Cinzas", "category": "defesa", "rarity": "rare", "text": "Anula o primeiro golpe de cada luta", "mods": {"shield": 1.0}},
-	{"id": "pe_leve", "name": "Pé Leve", "category": "defesa", "rarity": "rare", "text": "A janela do PERFEITO cobre a rolagem toda e devolve 175 de estamina", "mods": {"perfect_window_mult": 1.5, "perfect_refund_add": 50.0}},
+	{"id": "pe_leve", "name": "Pé Leve", "category": "defesa", "rarity": "rare", "text": "A rolagem inteira vale como PERFEITO e devolve 175 de estamina", "mods": {"perfect_window_mult": 1.5, "perfect_refund_add": 50.0}},
 	{"id": "sanguessuga", "name": "Sanguessuga", "category": "defesa", "rarity": "rare", "text": "Cada flecha que acerta cura 8 HP", "mods": {"lifesteal_flat": 8.0}},
 	{"id": "terceiro_frasco", "name": "Terceiro Frasco", "category": "especial", "rarity": "special", "text": "+1 poção por luta", "mods": {"potions_add": 1.0}},
 	{"id": "brasa_eterna", "name": "Brasa que Não Apaga", "category": "especial", "rarity": "special", "text": "Uma vez por estágio, ao morrer, volta com 30% da vida", "mods": {"revive": 1.0}},
