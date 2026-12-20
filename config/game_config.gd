@@ -169,3 +169,11 @@ const PLACEHOLDER_GRADE := "C"  # usado só quando a nota não é informada
 const GRADE_POTION_WEIGHT := 2
 const GRADE_MAX_PENALTY := {"S": 0, "A": 1, "B": 3}  # 14/12/2026 (antes A 2, B 4)
 const GRADE_S_MIN_PERFECTS := 1  # S também exige pelo menos 1 PERFEITO na luta
+# NG+ (20/12/2026, "Jeito 2"; espelha newGamePlus em config/campaign.js). Depois de zerar, a campanha
+# recomeça com nível, XP, pontos e cartas; notas e "já vencido" zeram. O inimigo segue o NÍVEL do jogador:
+# vida x NG_HP_ABOVE x (poder do jogador normal do seu nível / do nível esperado daquela luta),
+# dano x NG_DAMAGE_ABOVE x (vida do normal do seu nível / do nível esperado). Normal = NG_NORMAL_SHARE, sem cartas.
+const NG_HP_ABOVE := 1.5
+const NG_DAMAGE_ABOVE := 1.25
+const NG_EXPECTED_GRADE := "B"
+const NG_NORMAL_SHARE := {"vit": 7, "vig": 4, "str": 6, "dex": 7, "cri": 5}

@@ -65,6 +65,11 @@ func _update_menu() -> void:
 	menu.new_game_button.visible = state == "title" and not overlay and (campaign.index > 0 or campaign.progression.level > 1)
 
 func _new_battle() -> void:
+	if campaign.finished():
+		# 14/12/2026: depois de zerar não existe próxima luta; sem isto abria uma luta vazia (um mob que não ataca)
+		# 20/12/2026: em vez de recomeçar do zero, entra no NG+ (mantém nível e cartas)
+		campaign.start_new_game_plus()
+		_save()
 	var enemy := campaign.current_enemy()
 	# 14/12/2026: a vida e o frasco passam de um estágio pro outro (Campaign.battle_setup); a fogueira enche.
 	var prog := campaign.progression
@@ -73,7 +78,7 @@ func _new_battle() -> void:
 		float(setup["start_hp"]), int(setup["potions"]))
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
-	view.campaign_line = "Estágio %s · batalha %d de %d · nível %d" % [["I", "II", "III"][campaign.stage() - 1],
+	view.campaign_line = "%sEstágio %s · batalha %d de %d · nível %d" % [_ng_prefix(), ["I", "II", "III"][campaign.stage() - 1],
 		campaign.battle_in_stage(), campaign.battles_in_stage(), campaign.progression.level]
 	view.result_lines = []
 	view.result_grade = ""
@@ -95,7 +100,11 @@ func _update_title_info() -> void:
 	var p := campaign.progression
 	view.title_info = {"cleared": cleared, "current": campaign.index,
 		"next": EnemyVisuals.name_for(campaign.current_enemy()["id"]),
-		"level_line": "Nível %d  ·  %s XP" % [p.level, _xp_text(p.xp())]}
+		"level_line": "%sNível %d  ·  %s XP" % [_ng_prefix(), p.level, _xp_text(p.xp())]}
+
+## "NG+1 · " no NG+ (vazio na primeira volta).
+func _ng_prefix() -> String:
+	return "NG+%d · " % campaign.cycle if campaign.cycle > 0 else ""
 
 ## Nome exibido no topo (tabela em config/enemy_visuals.gd).
 func _enemy_label(enemy: Dictionary) -> String:
@@ -129,6 +138,8 @@ func _on_battle_end(result: String) -> void:
 			lines.append("Nova carta para escolher!")
 		if p.unspent_points > 0:
 			lines.append("Pontos a distribuir: %d" % p.unspent_points)
+		if r["finished"]:
+			lines.append("Próximo: NG+%d, com nível e cartas" % (campaign.cycle + 1))
 		view.result_lines = lines
 		state = "done" if r["finished"] else "win"
 		_save()
@@ -148,7 +159,7 @@ func _say(t: String) -> void:
 
 func _menu_start() -> bool:
 	if state == "done" and end_t > 1.2:
-		campaign = Campaign.new()  # campanha concluída: recomeça do zero (e o save também)
+		campaign.start_new_game_plus()  # 20/12/2026: campanha concluída vira NG+ (mantém nível, XP, pontos e cartas)
 		_save()
 		_new_battle()
 		state = "title"

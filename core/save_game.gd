@@ -11,7 +11,7 @@ const VERSION := 2  # 14/12/2026: níveis até 30, Crítico, vida e frasco entre
 
 static func to_dict(c: Campaign) -> Dictionary:
 	return {"version": VERSION, "index": c.index, "revive_used": c.revive_used,
-		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "progression": c.progression.snapshot()}
+		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "cycle": c.cycle, "progression": c.progression.snapshot()}
 
 ## Devolve null se o dicionário não for um save válido.
 static func from_dict(d: Dictionary) -> Campaign:
@@ -22,6 +22,10 @@ static func from_dict(d: Dictionary) -> Campaign:
 		return null
 	var c := Campaign.new(prog)
 	c.index = clampi(int(d["index"]), 0, c.order.size())
+	c.cycle = maxi(0, int(d.get("cycle", 0)))  # 20/12/2026: NG+ (saves sem o campo = primeira volta)
+	if c.finished():
+		c.start_new_game_plus()  # 20/12/2026: campanha zerada volta como NG+ (antes recomeçava do zero)
+		return c
 	c.revive_used = bool(d.get("revive_used", false))
 	c.hp = float(d.get("hp", -1.0))
 	var cd: Variant = d.get("potion_cd", [])

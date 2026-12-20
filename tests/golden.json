@@ -1329,7 +1329,7 @@
     "seed": 1,
     "offers": [
      [
-      "olho_falcao",
+      "brasa_eterna",
       "folego_brasa",
       "ponta_afiada"
      ],
@@ -1339,8 +1339,8 @@
       "flecha_dupla"
      ],
      [
-      "contra_ataque",
-      "escudo_cinzas",
+      "fonte_viva",
+      "flecha_dupla",
       "maos_febris"
      ]
     ]
@@ -1354,9 +1354,9 @@
     "seed": 2,
     "offers": [
      [
-      "ponta_serrilhada",
+      "flecha_dupla",
       "sanguessuga",
-      "contra_ataque"
+      "fonte_viva"
      ],
      [
       "corpo_forte",
@@ -1388,7 +1388,7 @@
       "instinto"
      ],
      [
-      "fonte_viva",
+      "escudo_cinzas",
       "flecha_dupla",
       "arco_pesado"
      ],
@@ -1418,7 +1418,7 @@
      ],
      [
       "equilibrio",
-      "escudo_cinzas",
+      "pe_leve",
       "dedos_ageis"
      ]
     ]
@@ -1459,7 +1459,7 @@
      [
       "olho_falcao",
       "fonte_viva",
-      "terceiro_frasco"
+      "ponta_serrilhada"
      ],
      [
       "braco_firme",
@@ -1492,7 +1492,7 @@
       "contra_ataque"
      ],
      [
-      "ponta_serrilhada",
+      "contra_ataque",
       "pe_leve",
       "sanguessuga"
      ]
@@ -1511,13 +1511,13 @@
     "offers": [
      [
       "olho_rapido",
-      "fonte_viva",
+      "escudo_cinzas",
       "sede_seca"
      ],
      [
       "fonte_viva",
-      "olho_tempestade",
-      "olho_falcao"
+      "olho_falcao",
+      "ponta_serrilhada"
      ],
      [
       "sanguessuga",

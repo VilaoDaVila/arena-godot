@@ -8,11 +8,11 @@ extends RefCounted
 static func compute(points: Dictionary, weapon_bonuses: int = 0, card_mods: Dictionary = {}) -> Dictionary:
 	var m := Cartas.neutral_mods()
 	m.merge(card_mods, true)
-	var vit: int = points.get("vit", 0)
-	var vig: int = points.get("vig", 0)
-	var str_pts: int = points.get("str", 0)
-	var dex: int = points.get("dex", 0)
-	var cri: int = points.get("cri", 0)
+	var vit: float = float(points.get("vit", 0))  # aceita fração (jogador "normal" do NG+)
+	var vig: float = float(points.get("vig", 0))
+	var str_pts: float = float(points.get("str", 0))
+	var dex: float = float(points.get("dex", 0))
+	var cri: float = float(points.get("cri", 0))
 	var hp: float = (GameConfig.BASE_HP + GameConfig.VIT_HP * vit + m["hp_flat"]) * m["hp_mult"]
 	var stamina := GameConfig.BASE_STAMINA + GameConfig.VIG_STAMINA * vig
 	var str_factor := 1.0 + (GameConfig.STR_DAMAGE_PERCENT / 100.0) * str_pts

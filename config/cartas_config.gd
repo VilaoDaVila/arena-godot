@@ -42,7 +42,7 @@ const CARDS := [
 	{"id": "flecha_dupla", "name": "Flecha Dupla", "category": "ataque", "rarity": "rare", "text": "A cada 3 tiros, sai uma 2ª flecha com 50% do dano", "mods": {"double_shot": 3.0}},
 	{"id": "olho_atento", "name": "Olho Atento", "category": "ataque", "rarity": "common", "text": "+8% de chance de crítico", "mods": {"crit_add": 8.0}},
 	{"id": "dedos_ageis", "name": "Dedos Ágeis", "category": "ataque", "rarity": "common", "text": "+10% de velocidade de ataque", "mods": {"aps_mult": 1.1}},
-	{"id": "ponta_serrilhada", "name": "Ponta Serrilhada", "category": "ataque", "rarity": "rare", "text": "O crítico causa o triplo do dano", "mods": {"crit_damage_add": 1.0}},
+	{"id": "ponta_serrilhada", "name": "Ponta Serrilhada", "category": "ataque", "rarity": "special", "text": "O crítico causa o triplo do dano", "mods": {"crit_damage_add": 1.0}},
 	{"id": "contra_ataque", "name": "Contra-ataque", "category": "ataque", "rarity": "rare", "text": "Depois de um PERFEITO, o próximo tiro dá +60% de dano", "mods": {"counter_bonus": 60.0}},
 	{"id": "couro_grosso", "name": "Couro Grosso", "category": "defesa", "rarity": "common", "text": "+60 de HP máximo", "mods": {"hp_flat": 60.0}},
 	{"id": "pocao_encorpada", "name": "Poção Encorpada", "category": "defesa", "rarity": "common", "text": "A poção cura 50% em vez de 40%", "mods": {"potion_heal_add": 10.0}},

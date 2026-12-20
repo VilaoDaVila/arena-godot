@@ -320,6 +320,40 @@ func _init() -> void:
 	_eq("save: notas inválidas descartadas", junk.progression.grades, {"s1_mob1": "S"})
 	_eq("save antigo (versão 1) recomeça", SaveGame.from_dict({"version": 1, "index": 3, "progression": {}}), null)
 	_eq("save: carta inexistente descartada", junk.progression.cards, ["treino"])
+	var zerado := Campaign.new()
+	zerado.progression.level = 12
+	zerado.index = zerado.order.size()
+	var zv: Campaign = SaveGame.from_dict(JSON.parse_string(JSON.stringify(SaveGame.to_dict(zerado))))
+	_eq("save de campanha zerada vira NG+ (mantém o nível)", [zv.cycle, zv.index, zv.progression.level], [1, 0, 12])
+
+	# ---- NG+ (20/12/2026, Jeito 2; espelha tests/campaign.test.js) ----
+	var ng := Campaign.new()
+	while not ng.finished():
+		ng.win("S")
+	var ng_level := ng.progression.level
+	var ng_xp := ng.progression.xp_centi
+	ng.progression.cards.append("treino")
+	ng.start_new_game_plus()
+	_eq("NG+: ciclo 1, volta ao mob 1", [ng.cycle, ng.current_enemy()["id"]], [1, "s1_mob1"])
+	_eq("NG+: mantém nível e cartas", [ng.progression.level, ng.progression.cards], [ng_level, ["treino"]])
+	_eq("NG+: maestria zera", ng.progression.average_mastery(), 0.0)
+	_eq("NG+: vida cheia", ng.battle_setup()["start_hp"], float(ng.progression.stats()["hp"]))
+	var ngf := Campaign.ng_plus_factors(0, ng.progression.level)
+	var ngbase: Dictionary = GameConfig.enemy_by_id("s1_mob1")
+	_eq("NG+: vida do inimigo", absf(float(ng.current_enemy()["hp"]) - float(ngbase["hp"]) * ngf["hp"]) < 1e-6, true)
+	_eq("NG+: dano do inimigo", absf(float(ng.current_enemy()["damage"]["heavy"]) - float(ngbase["damage"]["heavy"]) * ngf["damage"]) < 1e-6, true)
+	var ng_hp_before: float = ng.current_enemy()["hp"]
+	ng.progression.points["str"] += 10
+	_eq("NG+: a build não muda o inimigo", ng.current_enemy()["hp"], ng_hp_before)
+	var ngr := ng.win("C")
+	_eq("NG+: XP e carta do ciclo de novo", [ngr["first_victory"], ngr["card_granted"], ng.progression.xp_centi > ng_xp], [true, true, true])
+	var lvs := Campaign.expected_levels()
+	_eq("NG+: níveis esperados (igual ao JS)", lvs, [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 10, 12, 12, 13, 14, 15, 15])
+	for ni in [0, 5, 17]:
+		var nf := Campaign.ng_plus_factors(ni, lvs[ni])
+		_eq("NG+: no nível esperado, 1,5x vida e 1,25x dano (%d)" % ni, absf(nf["hp"] - 1.5) < 1e-9 and absf(nf["damage"] - 1.25) < 1e-9, true)
+	var f30 := Campaign.ng_plus_factors(17, 30)
+	_eq("NG+: chefe 3 no nível 30 (igual ao JS)", [snappedf(f30["hp"], 0.01), snappedf(f30["damage"], 0.01)], [2.33, 1.37])
 	_eq("save: versão errada", SaveGame.from_dict({"version": 99, "index": 0, "progression": {}}), null)
 	_eq("save: sem progressão", SaveGame.from_dict({"version": 2, "index": 0}), null)
 	var tpath := "user://teste_save.json"

@@ -72,6 +72,11 @@ func award_victory(enemy_id: String, grade: String) -> Dictionary:
 		unspent_points += CartasConfig.POINTS_PER_LEVEL
 	return {"first_victory": true, "xp_awarded": float(gain) / GameConfig.XP_PRECISION, "levels_gained": gained}
 
+## NG+: as notas e os inimigos vencidos zeram (o XP e as cartas do ciclo voltam). O resto fica.
+func start_cycle() -> void:
+	defeated = []
+	grades = {}
+
 ## Uma escolha de carta a mais (a campanha chama depois dos estágios 1 e 4).
 func grant_card() -> void:
 	pending_cards += 1

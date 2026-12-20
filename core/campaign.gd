@@ -9,6 +9,7 @@ var progression: Progression
 var revive_used := false  # Brasa que Não Apaga: uma vez por estágio (volta ao entrar ou recomeçar o estágio)
 var hp := -1.0  # vida que passa de um estágio pro outro (< 0 = cheia) (14/12/2026)
 var potion_cd: Array = []  # por poção do frasco: estágios que faltam para voltar (0 = pronta)
+var cycle := 0  # 0 = primeira volta; 1 = NG+1; ... (20/12/2026)
 
 func _init(prog: Progression = null) -> void:
 	progression = prog if prog != null else Progression.new()
@@ -42,11 +43,67 @@ func use_revive() -> void:
 func finished() -> bool:
 	return index >= order.size()
 
+## Inimigo da luta atual. No NG+, com vida e dano ajustados ao nível do jogador (ng_plus_factors).
 func current_enemy() -> Dictionary:
-	return {} if finished() else GameConfig.enemy_by_id(order[index])
+	if finished():
+		return {}
+	var e: Dictionary = GameConfig.enemy_by_id(order[index])
+	if cycle <= 0:
+		return e
+	var f := ng_plus_factors(index, progression.level)
+	var out := e.duplicate(true)
+	out["hp"] = float(e["hp"]) * f["hp"]
+	var dmg := {}
+	for k in e["damage"]:
+		dmg[k] = float(e["damage"][k]) * f["damage"]
+	out["damage"] = dmg
+	return out
 
 func stage() -> int:
-	return 0 if finished() else int(current_enemy()["stage"])
+	return 0 if finished() else int(GameConfig.enemy_by_id(order[index])["stage"])
+
+## Recomeça a campanha zerada como NG+: mantém nível, XP, pontos e cartas.
+func start_new_game_plus() -> void:
+	if not finished():
+		push_error("A campanha ainda não terminou")
+		return
+	cycle += 1
+	index = 0
+	revive_used = false
+	_rest()
+	progression.start_cycle()
+
+# ---- NG+ (espelha normalStats / normalPower / expectedLevels / ngPlusFactors de core/campaign.js) ----
+
+## Stats do jogador "normal" de um nível (pontos divididos como em NG_NORMAL_SHARE, sem cartas).
+static func normal_stats(level: int) -> Dictionary:
+	var total := 0.0
+	for k in GameConfig.NG_NORMAL_SHARE:
+		total += GameConfig.NG_NORMAL_SHARE[k]
+	var pts := {}
+	for k in GameConfig.NG_NORMAL_SHARE:
+		pts[k] = GameConfig.NG_NORMAL_SHARE[k] / total * maxi(0, level - 1)
+	return Stats.compute(pts)
+
+## Poder de ataque do jogador normal: dano x tiros/s x ganho médio do crítico.
+static func normal_power(level: int) -> float:
+	var s := normal_stats(level)
+	return float(s["damage"]) * float(s["aps"]) * (1.0 + float(s["crit"]) / 100.0 * (float(s["crit_mult"]) - 1.0))
+
+## Nível com que se chega a cada luta da 1ª volta tirando NG_EXPECTED_GRADE em tudo.
+static func expected_levels() -> Array:
+	var out: Array = []
+	var xp := 0
+	for e in GameConfig.enemies():
+		out.append(Progression.level_for_xp_centi(xp))
+		xp += Progression.xp_for_victory_centi(e, GameConfig.NG_EXPECTED_GRADE)
+	return out
+
+## {"hp", "damage"}: multiplicadores do NG+ para a luta de índice i com o jogador no nível level.
+static func ng_plus_factors(i: int, level: int) -> Dictionary:
+	var ref: int = expected_levels()[i]
+	return {"hp": GameConfig.NG_HP_ABOVE * normal_power(level) / normal_power(ref),
+		"damage": GameConfig.NG_DAMAGE_ABOVE * float(normal_stats(level)["hp"]) / float(normal_stats(ref)["hp"])}
 
 func stage_start_index() -> int:
 	var s := stage()

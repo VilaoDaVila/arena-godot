@@ -711,7 +711,7 @@ func _draw_overlays() -> void:
 		"win":
 			_draw_result("INIMIGO ABATIDO", UIStyle.GOLD, UIStyle.INK, "Toque para a próxima batalha")
 		"done":
-			_draw_result("CAMPANHA CONCLUÍDA", UIStyle.GOLD, UIStyle.INK, "Toque para voltar ao início")
+			_draw_result("CAMPANHA CONCLUÍDA", UIStyle.GOLD, UIStyle.INK, "Toque para começar o NG+")
 
 # ---------- quadro ----------
 func _draw() -> void:
