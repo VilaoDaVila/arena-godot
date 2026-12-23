@@ -509,7 +509,7 @@ func _init() -> void:
 	sc.fight = fb.snapshot()
 	_eq("luta salva: gole interrompido devolve a poção", [fb.player["potions"], sc.fight["potions"], sc.fight["potions_used"]], [1, 2, 0])
 	# passa por JSON de verdade (números viram float)
-	var parsed: Variant = JSON.parse_string(JSON.stringify(SaveGame.to_dict(sc)))
+	var parsed: Variant = JSON.parse_string(SaveGame.to_json(sc))
 	var lc: Campaign = SaveGame.from_dict(parsed)
 	_eq("save: carregou", lc != null, true)
 	_eq("save: índice", lc.index, 4)

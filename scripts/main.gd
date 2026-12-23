@@ -3,6 +3,7 @@ extends Node2D
 ## Campanha: 18 batalhas em ordem (GameConfig.enemies()). Vencer avança; morrer volta ao 1º inimigo do estágio.
 
 const SWIPE_MIN := 22.0
+const COUNTDOWN := 3.0  # s de "3, 2, 1" com a luta parada, ao continuar uma luta ou sair da pausa (23/12/2026)
 
 @onready var view: BattleView = $View
 
@@ -10,6 +11,7 @@ var state := "title"  # "title" | "play" | "dead" | "win" | "done"
 var campaign: Campaign = _load_or_new()
 var save_path := SaveGame.PATH  # os testes trocam, para não mexer no save de quem roda
 var paused := false
+var countdown := 0.0  # > 0: contando para a luta voltar
 var _save_in := 0.0  # > 0: há dano novo na luta para gravar daqui a tantos segundos
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
@@ -25,7 +27,7 @@ func _ready() -> void:
 	sfx = Sfx.new()
 	add_child(sfx)
 	menu.pause_requested.connect(func(): _set_paused(true))
-	menu.resume_requested.connect(func(): _set_paused(false))
+	menu.resume_requested.connect(_resume)
 	menu.points_button.pressed.connect(func(): menu.open_rewards(campaign.progression))
 	menu.title_requested.connect(_back_to_title)
 	menu.start_requested.connect(func():
@@ -34,6 +36,7 @@ func _ready() -> void:
 	menu.progress_changed.connect(_save)
 	menu.new_game_requested.connect(_new_game)
 	_new_battle()
+	_clear_title_attacks()
 
 # ---------- salvamento (SaveGame) ----------
 static func _load_or_new() -> Campaign:
@@ -75,10 +78,31 @@ func _back_to_title() -> void:
 	hitstop = 0.0
 	_ptr.clear()
 	_new_battle()
+	_clear_title_attacks()
 	state = "title"
 	end_t = 0.0
 
+## O fundo do menu inicial mostra a luta salva, mas sem golpes nem flechas no ar (o save não muda).
+func _clear_title_attacks() -> void:
+	view.battle.hazards = []
+	view.battle.arrows = []
+	view.battle.enemy["mode"] = "idle"
+
+## Sai da pausa pela mão do jogador: a luta volta depois da contagem.
+func _resume() -> void:
+	if not paused:
+		return
+	_set_paused(false)
+	_start_countdown()
+
+func _start_countdown() -> void:
+	countdown = COUNTDOWN
+	view.battle.buffer = {}
+	for p in _ptr.values():  # dedo que já estava na tela não vira golpe quando a contagem acaba
+		p["used"] = true
+
 func _set_paused(on: bool) -> void:
+	countdown = 0.0  # pausar cancela a contagem; sair da pausa começa outra
 	paused = on and state == "play"
 	if paused:
 		_save_fight()
@@ -118,6 +142,7 @@ func _new_battle() -> void:
 	view.result_grade = ""
 	_update_title_info()
 	_auto_points = false
+	countdown = 0.0
 	view.cam.ca = view.battle.player["angle"]
 	view.fx.clear()
 	view.nums.clear()
@@ -199,12 +224,16 @@ func _menu_start() -> bool:
 		state = "title"
 		return true
 	if state == "title" or ((state == "dead" or state == "win") and end_t > 1.2):
+		var resuming := not campaign.fight.is_empty()
 		_new_battle()
 		state = "play"
+		if resuming:
+			_start_countdown()
 	return state != "play"
 
 func _process(delta: float) -> void:
 	_update_menu()
+	view.countdown = countdown
 	if paused:
 		view.queue_redraw()
 		return
@@ -235,6 +264,8 @@ func _process(delta: float) -> void:
 		if _auto_points and end_t > 1.2:
 			_auto_points = false
 			menu.open_rewards(campaign.progression)
+	elif state == "play" and countdown > 0.0:
+		countdown = maxf(0.0, countdown - dt)
 	elif state == "play" and hitstop > 0.0:
 		hitstop -= dt
 	elif state == "play":
@@ -315,8 +346,8 @@ func _on_event(e: Dictionary) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if paused or menu.blocks(event.position):
-				_ptr[event.index] = {"pos": event.position, "used": true}  # toque de botão/menu, não é gesto
+			if paused or countdown > 0.0 or menu.blocks(event.position):
+				_ptr[event.index] = {"pos": event.position, "used": true}  # toque de botão/menu ou na contagem, não é gesto
 				return
 			# no menu inicial só o botão LUTAR (ou Enter) começa; nas outras telas qualquer toque segue
 			# e o toque que começa a próxima luta não é gesto: não atira
@@ -327,7 +358,7 @@ func _input(event: InputEvent) -> void:
 		elif _ptr.has(event.index):
 			var p: Dictionary = _ptr[event.index]
 			_ptr.erase(event.index)
-			if not p["used"] and state == "play" and not paused:
+			if not p["used"] and state == "play" and not paused and countdown <= 0.0:
 				view.battle.shoot()
 	elif event is InputEventScreenDrag:
 		if not _ptr.has(event.index):
@@ -339,7 +370,7 @@ func _input(event: InputEvent) -> void:
 		if maxf(absf(d.x), absf(d.y)) < SWIPE_MIN:
 			return
 		p2["used"] = true
-		if state != "play" or paused:
+		if state != "play" or paused or countdown > 0.0:
 			return
 		if absf(d.x) > absf(d.y):
 			view.battle.roll(1 if d.x < 0.0 else -1)
@@ -365,9 +396,12 @@ func _on_key(event: InputEventKey) -> void:
 	if (k == KEY_ESCAPE or k == KEY_P) and not event.echo:
 		get_viewport().set_input_as_handled()
 		if state == "play":
-			_set_paused(not paused)
+			if paused:
+				_resume()
+			else:
+				_set_paused(true)
 		return
-	if paused:
+	if paused or countdown > 0.0:
 		return
 	var known := [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D, KEY_UP, KEY_SPACE, KEY_W, KEY_J, KEY_ENTER, KEY_KP_ENTER, KEY_Q, KEY_DOWN]
 	if not known.has(k):

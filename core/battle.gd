@@ -52,23 +52,125 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 		"steps": [], "combo_t": 0.0, "last_combo": -1, "fury": false,
 	}
 
-## Estado da luta para o save (22/12/2026): vida, poções, estamina e o que conta para a nota.
-## Posição, flechas e ataques em curso não entram: ao voltar, o inimigo começa um padrão novo.
+## Estado da luta para o save. 23/12/2026: entra a luta inteira (golpes em curso, flechas, rolagem, pulo e recargas),
+## para sair e voltar não atrasar o inimigo nem recarregar o arco. Só o gole é interrompido: a poção volta.
+## Cópia profunda: a luta que segue não muda o que foi salvo.
 func snapshot() -> Dictionary:
 	var gulp := 1 if player["drink_t"] > 0.0 else 0  # gole interrompido pela saída: a poção volta
+	var foe := {}
+	for k in ["mode", "timer", "between", "steps", "combo_t", "last_combo", "signature", "fury"]:
+		if enemy.has(k):  # between e signature só existem depois do primeiro padrão
+			foe[k] = enemy[k]
+	var body := {}
+	for k in ["angle", "z", "shoot_cd", "shoot_t", "shot_released", "shots_fired", "counter", "invulnerable", "perfect_guard",
+			"regen_delay", "rolling", "roll_dir", "roll_t", "roll_from", "roll_to", "jump_t"]:
+		body[k] = player[k]
 	return {"enemy_hp": enemy["hp"], "hp": player["hp"], "stamina": player["stamina"],
 		"potions": player["potions"] + gulp, "potions_used": player["potions_used"] - gulp,
-		"hits_taken": player["hits_taken"], "perfects": player["perfects"], "shield": player["shield"], "revived": revived}
+		"hits_taken": player["hits_taken"], "perfects": player["perfects"], "shield": player["shield"], "revived": revived,
+		"enemy": foe, "player": body, "hazards": hazards, "arrows": arrows}.duplicate(true)
 
 ## Continua uma luta salva por snapshot() (números de um JSON chegam como float).
+## Campo ausente (save antigo) ou malformado: fica o valor de uma luta nova.
 func restore(s: Dictionary) -> void:
-	enemy["hp"] = clampf(float(s.get("enemy_hp", enemy["max_hp"])), 1.0, enemy["max_hp"])
-	enemy["fury"] = enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0
-	player["hp"] = clampf(float(s.get("hp", player["hp"])), 1.0, player["max_hp"])
-	player["stamina"] = clampf(float(s.get("stamina", player["stamina"])), 0.0, player["max_stamina"])
+	enemy["hp"] = _saved_num(s, "enemy_hp", enemy["max_hp"], 1.0, enemy["max_hp"])
+	player["hp"] = _saved_num(s, "hp", player["hp"], 1.0, player["max_hp"])
+	player["stamina"] = _saved_num(s, "stamina", player["stamina"], 0.0, player["max_stamina"])
 	for k in ["potions", "potions_used", "hits_taken", "perfects", "shield"]:
-		player[k] = maxi(0, int(s.get(k, player[k])))
-	revived = bool(s.get("revived", false))
+		player[k] = int(_saved_num(s, k, player[k], 0.0))
+	revived = _saved_bool(s, "revived")
+	_restore_enemy(_saved_dict(s, "enemy"))
+	_restore_player(_saved_dict(s, "player"))
+	hazards = _saved_attacks(s.get("hazards"), HAZARD_NEEDS, {"age": 0.0, "telegraph": 0.0, "done": false, "angle": 0.0, "width": 0.0,
+		"radius": 0.0, "start": 0.0, "dir": 1, "sig": false})
+	arrows = []
+	for a in _saved_list(s.get("arrows")):
+		if a is Dictionary and _is_num(a.get("t")) and _is_num(a.get("angle")):
+			var arrow := {"t": float(a["t"]), "angle": float(a["angle"]), "done": _saved_bool(a, "done"), "mult": _saved_num(a, "mult", 1.0, 0.0)}
+			if _saved_bool(a, "extra"):
+				arrow["extra"] = true
+			arrows.append(arrow)
+
+func _restore_enemy(e: Dictionary) -> void:
+	# a fúria não passa quando o inimigo se cura acima de 50%
+	enemy["fury"] = _saved_bool(e, "fury") or enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0
+	if not (e.get("mode") is String and e["mode"] in ["idle", "combo", "recover"]):
+		return
+	enemy["mode"] = e["mode"]
+	enemy["timer"] = _saved_num(e, "timer", enemy["timer"])
+	enemy["combo_t"] = _saved_num(e, "combo_t", 0.0, 0.0)
+	enemy["last_combo"] = int(_saved_num(e, "last_combo", -1.0, -1.0))
+	enemy["steps"] = _saved_attacks(e.get("steps"), STEP_NEEDS)
+	if _is_num(e.get("between")):
+		enemy["between"] = float(e["between"])
+	if e.has("signature"):
+		enemy["signature"] = _saved_bool(e, "signature")
+
+func _restore_player(p: Dictionary) -> void:
+	for k in ["angle", "regen_delay", "roll_from", "roll_to"]:
+		player[k] = _saved_num(p, k, player[k])
+	var aps: float = stats.get("aps", 0.0)
+	player["shoot_cd"] = _saved_num(p, "shoot_cd", 0.0, 0.0, 1.0 / aps if aps > 0.0 else 0.0)
+	player["shoot_t"] = _saved_num(p, "shoot_t", 0.0, 0.0, GameConfig.SHOOT_DURATION)
+	player["shots_fired"] = int(_saved_num(p, "shots_fired", 0.0, 0.0))
+	player["invulnerable"] = _saved_num(p, "invulnerable", 0.0, 0.0, GameConfig.INVULN_AFTER_HIT)
+	player["perfect_guard"] = _saved_num(p, "perfect_guard", 0.0, 0.0, GameConfig.PERFECT_GUARD)
+	player["jump_t"] = _saved_num(p, "jump_t", 0.0, 0.0, GameConfig.JUMP_DURATION)
+	player["z"] = _saved_num(p, "z", 0.0, 0.0, GameConfig.JUMP_HEIGHT) if player["jump_t"] > 0.0 else 0.0
+	player["roll_t"] = _saved_num(p, "roll_t", 0.0, 0.0, GameConfig.ROLL_DURATION)
+	player["roll_dir"] = -1 if _saved_num(p, "roll_dir", 1.0) < 0.0 else 1
+	for k in ["shot_released", "counter", "rolling"]:
+		player[k] = _saved_bool(p, k)
+
+# ---------- leitura do save ----------
+## Números que cada golpe salvo precisa ter; sem eles o golpe é descartado.
+const HAZARD_NEEDS := {"beam": ["age", "telegraph", "angle", "width"], "orb": ["age", "telegraph", "angle"], "ring": ["age", "telegraph"],
+	"gapring": ["age", "telegraph", "gap", "gap_width"], "sweep": ["age", "telegraph", "start", "dir"]}
+const STEP_NEEDS := {"beam": ["at", "width"], "orb": ["at"], "ring": ["at"], "gapring": ["at", "gap", "gap_width"], "sweep": ["at", "dir"]}
+
+static func _is_num(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(float(v))
+
+static func _saved_num(d: Dictionary, key: String, fallback: float, lo: float = -INF, hi: float = INF) -> float:
+	return clampf(float(d[key]), lo, hi) if _is_num(d.get(key)) else fallback
+
+static func _saved_bool(d: Dictionary, key: String) -> bool:
+	var v: Variant = d.get(key)
+	return v is bool and v
+
+static func _saved_dict(d: Dictionary, key: String) -> Dictionary:
+	var v: Variant = d.get(key)
+	return v if v is Dictionary else {}
+
+static func _saved_list(v: Variant) -> Array:
+	return v if v is Array else []
+
+## Golpes em curso (hazards) ou ainda por sair (steps), em cópias novas.
+static func _saved_attacks(list: Variant, needs: Dictionary, base: Dictionary = {}) -> Array:
+	var out: Array = []
+	for raw in _saved_list(list):
+		if not (raw is Dictionary and raw.get("kind") is String and needs.has(raw["kind"])):
+			continue
+		var a := base.duplicate()
+		for k in raw:
+			if k == "kind" or (raw[k] is bool and k in ["track", "done", "sig", "shook"]):
+				a[k] = raw[k]
+			elif _is_num(raw[k]):
+				a[k] = float(raw[k])
+		var need: Array = needs[raw["kind"]].duplicate()
+		if raw["kind"] in ["beam", "orb"] and not _saved_bool(raw, "track"):
+			need.append("angle")
+		if not need.all(func(k): return _is_num(raw.get(k))):
+			continue
+		for k in ["width", "gap_width"]:
+			if a.has(k):
+				a[k] = clampf(a[k], 0.0, PI)
+		if a.has("dir"):
+			a["dir"] = -1 if a["dir"] < 0 else 1
+		if base.has("telegraph"):
+			a["telegraph"] = maxf(0.001, a["telegraph"])  # o desenho divide por ele
+		out.append(a)
+	return out
 
 static func angle_distance(a: float, b: float) -> float:
 	var d := fmod(a - b, TAU)

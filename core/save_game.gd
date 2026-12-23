@@ -5,13 +5,18 @@ extends RefCounted
 ## Salva: estágio/batalha atual, XP, nível, pontos, cartas, escolha de carta pendente, a Brasa usada,
 ## a vida que passa de um estágio pro outro e o frasco (14/12/2026).
 ## 22/12/2026: a luta em andamento também é salva (Campaign.fight): vida do jogador e do inimigo, poções e nota.
+## 23/12/2026: e também os golpes em curso, a fúria, as flechas e as recargas.
 
 const PATH := "user://save.json"
 const VERSION := 2  # 14/12/2026: níveis até 30, Crítico, vida e frasco entre estágios (saves da versão 1 recomeçam)
 
 static func to_dict(c: Campaign) -> Dictionary:
 	return {"version": VERSION, "index": c.index, "revive_used": c.revive_used,
-		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "cycle": c.cycle, "fight": c.fight.duplicate(), "progression": c.progression.snapshot()}
+		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "cycle": c.cycle, "fight": c.fight.duplicate(true), "progression": c.progression.snapshot()}
+
+## Precisão total (23/12/2026): a luta salva volta com os mesmos números, sem arredondar.
+static func to_json(c: Campaign) -> String:
+	return JSON.stringify(to_dict(c), "", true, true)
 
 ## Devolve null se o dicionário não for um save válido.
 static func from_dict(d: Dictionary) -> Campaign:
@@ -43,7 +48,7 @@ static func save(c: Campaign, path: String = PATH) -> bool:
 	if f == null:
 		push_error("Não consegui salvar em " + tmp)
 		return false
-	f.store_string(JSON.stringify(to_dict(c)))
+	f.store_string(to_json(c))
 	f.close()
 	# grava num arquivo temporário e troca no fim: um corte no meio não estraga o save anterior
 	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))

@@ -38,6 +38,7 @@ var shake := 0.0
 var boss_flash := 0.0
 var msg := ""
 var msg_t := 0.0
+var countdown := 0.0  # > 0: contagem "3, 2, 1" antes de a luta voltar
 var fx: Array = []
 # números flutuantes: {"v": float, "kind": "enemy"|"player"|"heal", "a": idade, "dx": desvio, "big": bool}
 var nums: Array = []
@@ -714,6 +715,9 @@ func _draw_overlays() -> void:
 		var ma := minf(1.0, msg_t * 2.0)
 		var col := UIStyle.BLOOD_HI if msg == "FÚRIA" else UIStyle.GOLD
 		UIStyle.text(self, msg, CX, 150, 26, Color(col, ma), 0, "title", 5)
+	if countdown > 0.0 and game_state == "play":
+		var beat := countdown - floorf(countdown)  # cada número entra grande e assenta
+		UIStyle.text(self, str(ceili(countdown)), CX, 350, int(96 + 24 * maxf(0.0, beat - 0.75) * 4.0), UIStyle.GOLD, 0, "title", 8)
 	match game_state:
 		"title":
 			_draw_title()
