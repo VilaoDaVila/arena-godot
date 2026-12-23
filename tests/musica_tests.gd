@@ -70,6 +70,10 @@ func _run() -> void:
 		_eq("luta %d com pouca vida" % (i + 1), _at_hp(0.2), want if boss else "luta_desespero")
 		if boss:
 			main.state = "win"
+			main.end_t = 0.0
+			main._update_music()
+			_eq("a vitória do chefe toca sem música", m.current, "")
+			main.end_t = main.BOSS_WIN_SILENCE
 			main._update_music()
 			_eq("fogueira depois do chefe", m.current, "menu")
 	print("musica_tests: %d verificações, %d falhas" % [checks, failures])

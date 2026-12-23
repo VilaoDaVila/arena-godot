@@ -20,6 +20,8 @@ var ducked := false
 var _players := {}
 var _level := {}  # volume de cada faixa, de 0 a 1
 var _duck := 0.0
+var _dip := 0.0  # dB a menos por um instante, para um efeito importante aparecer
+var _dip_hold := 0.0
 
 func _ready() -> void:
 	for n in NAMES:
@@ -52,6 +54,11 @@ func cue(n: String) -> void:
 		_level[n] = 0.0
 		_players[n].play()
 
+## Abaixa a música `db` por `segundos` e volta suave.
+func mergulho(db: float, segundos: float) -> void:
+	_dip = maxf(_dip, db)
+	_dip_hold = maxf(_dip_hold, segundos)
+
 ## App em segundo plano ou aba escondida: a música para e depois continua do mesmo ponto.
 func set_away(on: bool) -> void:
 	for p in _players.values():
@@ -65,6 +72,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_duck = move_toward(_duck, 1.0 if ducked else 0.0, delta / 0.4)
+	_dip_hold -= delta
+	if _dip_hold <= 0.0:
+		_dip = move_toward(_dip, 0.0, delta * 20.0)
 	for n in _players:
 		var on: bool = n == current
 		_level[n] = move_toward(_level[n], 1.0 if on else 0.0, delta / float(FADE_IN[n] if on else FADE_OUT))
@@ -73,4 +83,4 @@ func _process(delta: float) -> void:
 			if p.playing:
 				p.stop()
 			continue
-		p.volume_db = maxf(SILENCE_DB, linear_to_db(maxf(_level[n], 0.0001)) + VOLUME_DB + _duck * DUCK_DB)
+		p.volume_db = maxf(SILENCE_DB, linear_to_db(maxf(_level[n], 0.0001)) + VOLUME_DB + _duck * DUCK_DB - _dip)

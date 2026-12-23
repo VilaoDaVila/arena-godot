@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Lê e altera a Progression só pelos métodos públicos dela (allocate_point, get_card_offer, pick_card).
 ## Os pontos ficam num rascunho e só valem ao tocar em "Confirmar", para evitar toque errado.
 
+signal som(nome: String, db: float, n: int)  # efeito sonoro de botão ou carta (Sfx.play)
 signal pause_requested
 signal resume_requested
 signal points_closed
@@ -129,6 +130,7 @@ var _header: Label
 var _avail: Label
 var _note: Label
 var _confirm: Button
+var _ponto := 0
 
 func _ready() -> void:
 	layer = 10
@@ -138,13 +140,13 @@ func _ready() -> void:
 	_root.theme = UIStyle.build_theme()
 	add_child(_root)
 
-	pause_button = _button("II", 16)
+	pause_button = _button("II", 16, "")
 	pause_button.position = Vector2(W - 46, 50)
 	pause_button.size = Vector2(36, 34)
 	pause_button.pressed.connect(func(): pause_requested.emit())
 	_root.add_child(pause_button)
 
-	start_button = _button("LUTAR", 22)
+	start_button = _button("LUTAR", 22, "")
 	start_button.size = Vector2(220, 56)
 	start_button.position = Vector2((W - 220) / 2.0, 438)
 	UIStyle.style_primary(start_button)
@@ -284,7 +286,7 @@ func _build_help_panel() -> void:
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tip)
-	var ok := _button("ENTENDI", 15)
+	var ok := _button("ENTENDI", 15, "ui_voltar")
 	ok.custom_minimum_size = Vector2(0, 42)
 	ok.pressed.connect(func(): _help_panel.visible = false)
 	box.add_child(ok)
@@ -312,7 +314,7 @@ func _build_pause_panel() -> void:
 	_pause_mastery = _label("", 14, COL_TEXT)
 	_pause_mastery.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_pause_mastery)
-	var cont := _button("CONTINUAR", 17)
+	var cont := _button("CONTINUAR", 17, "")
 	cont.custom_minimum_size = Vector2(200, 46)
 	cont.pressed.connect(func(): resume_requested.emit())
 	box.add_child(cont)
@@ -324,7 +326,7 @@ func _build_pause_panel() -> void:
 	_pause_cards.custom_minimum_size = Vector2(200, 46)
 	_pause_cards.pressed.connect(func(): open_owned(_prog))
 	box.add_child(_pause_cards)
-	var home := _button("MENU INICIAL", 17)
+	var home := _button("MENU INICIAL", 17, "ui_voltar")
 	home.custom_minimum_size = Vector2(200, 46)
 	home.pressed.connect(func(): title_requested.emit())
 	box.add_child(home)
@@ -383,11 +385,11 @@ func _build_points_panel() -> void:
 		info.add_child(name_l)
 		info.add_child(desc_l)
 		row.add_child(info)
-		var minus := _button("−", 20)
+		var minus := _button("−", 20, "")
 		minus.custom_minimum_size = Vector2(44, 44)
 		var key: String = a[0]
 		minus.pressed.connect(func(): _change(key, -1))
-		var plus := _button("+", 20)
+		var plus := _button("+", 20, "")
 		plus.custom_minimum_size = Vector2(44, 44)
 		plus.pressed.connect(func(): _change(key, 1))
 		row.add_child(minus)
@@ -417,7 +419,7 @@ func _build_points_panel() -> void:
 	_confirm = _button("CONFIRMAR", 15)
 	_confirm.custom_minimum_size = Vector2(140, 44)
 	_confirm.pressed.connect(_apply)
-	var back := _button("VOLTAR", 15)
+	var back := _button("VOLTAR", 15, "ui_voltar")
 	back.custom_minimum_size = Vector2(120, 44)
 	back.pressed.connect(close_points)
 	buttons.add_child(_confirm)
@@ -429,6 +431,7 @@ func open_points(prog: Progression, editable: bool) -> void:
 	_prog = prog
 	_editable = editable
 	_draft = {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
+	_ponto = 0
 	_cards_panel.visible = false
 	_points_panel.visible = true
 	_refresh()
@@ -451,6 +454,11 @@ func _change(key: String, d: int) -> void:
 	if d < 0 and _draft[key] <= 0:
 		return
 	_draft[key] += d
+	if d > 0:
+		_ponto = _ponto % 5 + 1  # cada ponto sobe uma nota
+		som.emit("ponto", 0.0, _ponto)
+	else:
+		som.emit("ui_voltar", 0.0, 0)
 	_refresh()
 
 func _apply() -> void:
@@ -560,7 +568,7 @@ func _build_owned_panel() -> void:
 	_owned_box.mouse_filter = Control.MOUSE_FILTER_PASS  # deixa o arrastar chegar à lista
 	_owned_box.add_theme_constant_override("separation", 8)
 	_owned_scroll.add_child(_owned_box)
-	var back := _button("VOLTAR", 15)
+	var back := _button("VOLTAR", 15, "ui_voltar")
 	back.position = Vector2((W - 140) / 2.0, 568)
 	back.size = Vector2(140, 44)
 	back.pressed.connect(close_owned)
@@ -607,6 +615,7 @@ func _owned_card(card: Dictionary, level: int) -> Control:
 	return b
 
 # ---------- escolha de carta ----------
+const SOM_CARTA := {"common": "carta_comum", "rare": "carta_rara", "special": "carta_especial", "pact": "carta_pacto"}
 const RARITY_COLORS := {"common": Color("#9a9180"), "rare": Color("#7fa8d6"), "special": Color("#e2c983"), "pact": Color("#d2412b")}
 
 func _build_cards_panel() -> void:
@@ -659,6 +668,7 @@ func open_cards(prog: Progression) -> void:
 	_points_panel.visible = false
 	_cards_panel.visible = true
 	_swap_for = ""
+	som.emit("carta_abre", 0.0, 0)
 	_lock_cards()
 	_refresh_cards()
 
@@ -810,10 +820,13 @@ func _pact_symbol(id: String) -> int:
 func _pick(id: String, out_id: String = "") -> void:
 	if out_id == "" and _prog.hand_full() and not _prog.cards.has(id):
 		_swap_for = id
+		som.emit("ui_toque", 0.0, 0)
 		_lock_cards()
 		_refresh_cards()
 		return
+	var melhoria := _prog.cards.has(id)
 	if _prog.pick_card(id, out_id):
+		som.emit("carta_melhoria" if melhoria else SOM_CARTA[CartasConfig.by_id(id)["rarity"]], 0.0, 0)
 		_after_pick()
 
 func _after_pick() -> void:
@@ -848,9 +861,12 @@ func _label(text: String, size: int, col: Color, kind: String = "body") -> Label
 	l.add_theme_color_override("font_color", col)
 	return l
 
-func _button(text: String, size: int) -> Button:
+## som_nome: efeito ao tocar ("" = quem trata o toque escolhe o som).
+func _button(text: String, size: int, som_nome: String = "ui_toque") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", size)
+	if som_nome != "":
+		b.pressed.connect(func(): som.emit(som_nome, 0.0, 0))
 	return b

@@ -1,0 +1,22 @@
+Efeitos sonoros do Inominado
+============================
+Montados para este jogo com síntese própria e com trechos de gravações em domínio público (CC0 1.0),
+cortados, afinados e misturados. A CC0 permite uso comercial e não exige crédito.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Gravações usadas e onde a licença CC0 foi conferida
+- VCSL e VSCO 2 Community Edition, Versilian Studios (github.com/sgossner): LICENSE dos repositórios.
+- RPG Audio e Impact Sounds, Kenney (kenney.nl): License.txt dos pacotes.
+- Novice Cello, Organic Wooshes, Paper Cutter, Bottle Plops e Melon, Ben Burnes (abstractionmusic.com): _README.txt dos pacotes.
+- 27 Metal Audio Samples, Black Lodge Games: cc0_license.txt do pacote.
+- Fantasy Accessory e Fantasy Weapons and Apparel SFX Library, Vehicle: readme.txt dos pacotes.
+- Bear Growls, Undead Moans e Large Wings Flap, AntumDeluge: texto de licença dos pacotes.
+- 42 Snow and Gravel Footsteps, Corsica_S / qubodup: readme.txt do pacote.
+- 100 CC0 Metal and Wood SFX, 75 CC0 Breaking/Falling/Hit SFX, 80 CC0 RPG SFX, 80 CC0 Creature SFX,
+  40 CC0 Water/Splash/Slime SFX e 25 CC0 Mud SFX, rubberduck: página do pacote em opengameart.org.
+- Deep Bone Crack/Break SFX, Zane Little Music: página em opengameart.org.
+- Moving Boulder, themightyglider: página em opengameart.org.
+- Water Splash and Sand Footsteps, Peludo: página em opengameart.org.
+- Liquid Bottle Drink Set, qubodup: página em opengameart.org.
+
+Conferido em 23/12/2026. As páginas do opengameart.org foram lidas por uma cópia guardada delas.

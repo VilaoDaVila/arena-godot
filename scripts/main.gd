@@ -3,6 +3,7 @@ extends Node2D
 ## Campanha: 18 batalhas em ordem (GameConfig.enemies()). Vencer avança; morrer volta ao 1º inimigo do estágio.
 
 const SWIPE_MIN := 22.0
+const BOSS_WIN_SILENCE := 3.6  # s sem música depois de vencer um chefe (o som da vitória toca sozinho)
 const COUNTDOWN := 3.0  # s de "3, 2, 1" com a luta parada, ao continuar uma luta ou sair da pausa (23/12/2026)
 
 @onready var view: BattleView = $View
@@ -17,6 +18,7 @@ var _auto_points := false  # abre a tela de atributos sozinha depois de uma vit�
 var menu: MenuUI
 var sfx: Sfx
 var musica: Musica
+var som: SomLuta
 var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
 var now := 0.0
 var end_t := 0.0
@@ -30,7 +32,9 @@ func _ready() -> void:
 	add_child(sfx)
 	musica = Musica.new()
 	add_child(musica)
-	menu.pause_requested.connect(func(): _set_paused(true))
+	som = SomLuta.new(sfx, musica)
+	menu.som.connect(sfx.play)
+	menu.pause_requested.connect(_pause)
 	menu.resume_requested.connect(_resume)
 	menu.points_button.pressed.connect(_open_points)
 	menu.title_requested.connect(_back_to_title)
@@ -110,10 +114,16 @@ func _clear_title_attacks() -> void:
 	view.battle.arrows = []
 	view.battle.enemy["mode"] = "idle"
 
+## Pausa pela mão do jogador (perder o foco pausa em silêncio).
+func _pause() -> void:
+	sfx.play("pausa")
+	_set_paused(true)
+
 ## Sai da pausa pela mão do jogador: a luta volta depois da contagem.
 func _resume() -> void:
 	if not paused:
 		return
+	sfx.play("despausa")
 	_set_paused(false)
 	_start_countdown()
 
@@ -163,6 +173,7 @@ func _new_battle() -> void:
 		float(setup["start_hp"]), int(setup["potions"]))
 	if not campaign.fight.is_empty():
 		view.battle.restore(campaign.fight)
+	som.nova(view.battle)
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
 	view.campaign_line = "%sEstágio %s · batalha %d de %d · nível %d" % [_ng_prefix(), ["I", "II", "III"][campaign.stage() - 1],
@@ -202,7 +213,6 @@ func _xp_text(x: float) -> String:
 	return str(int(x)) if is_equal_approx(x, roundf(x)) else "%.2f" % x
 
 func _on_battle_end(result: String) -> void:
-	sfx.play("win" if result == "win" else "death")
 	var stage_before := campaign.stage()
 	if result == "win":
 		var bp: Dictionary = view.battle.player
@@ -215,6 +225,7 @@ func _on_battle_end(result: String) -> void:
 		else:
 			lines.append("Já vencido antes: sem XP")
 		view.result_grade = r["grade"]
+		som.fim(true, r["grade"], r["bonfire"])
 		for lv in r["levels_gained"]:
 			lines.append("SUBIU PARA O NÍVEL %d" % lv)
 		lines.append("Nível %d · %s XP" % [p.level, _xp_text(p.xp())])
@@ -231,6 +242,7 @@ func _on_battle_end(result: String) -> void:
 		state = "done" if r["finished"] else "win"
 		_save()
 	else:
+		som.fim(false, "", false)
 		campaign.lose()
 		_save()
 		view.result_lines = ["De volta ao início do estágio %s" % ["I", "II", "III"][stage_before - 1]]
@@ -255,6 +267,7 @@ func _menu_start() -> bool:
 		var resuming := not campaign.fight.is_empty()
 		_new_battle()
 		state = "play"
+		sfx.play("ui_lutar")
 		if resuming:
 			_start_countdown()
 	return state != "play"
@@ -267,7 +280,9 @@ func _update_music() -> void:
 		musica.cue(Musica.track_for(view.is_boss, campaign.stage(), b.player["hp"], b.player["max_hp"], musica.current))
 	elif state == "dead":
 		musica.cue("")
-	elif state != "win" or musica.current.begins_with("chefe"):  # título, fogueira e campanha concluída
+	elif view.is_boss and state in ["win", "done"] and end_t < BOSS_WIN_SILENCE:  # a vitória do chefe soa sozinha
+		musica.cue("")
+	elif state != "win" or view.is_boss:  # título, fogueira e campanha concluída
 		musica.cue("menu")
 
 func _process(delta: float) -> void:
@@ -301,13 +316,18 @@ func _process(delta: float) -> void:
 		if _auto_points and end_t > 1.2:
 			_auto_points = false
 			menu.open_rewards(campaign.progression)
+			if campaign.progression.pending_cards == 0 and not view.is_boss:
+				sfx.play("nivel")  # com carta para escolher, quem toca é a abertura das cartas; no chefe, a vitória ainda soa
 	elif state == "play" and countdown > 0.0:
+		if countdown == COUNTDOWN or (countdown > dt and ceilf(countdown) != ceilf(countdown - dt)):
+			sfx.play("contagem")
 		countdown = maxf(0.0, countdown - dt)
 	elif state == "play" and hitstop > 0.0:
 		hitstop -= dt
 	elif state == "play":
 		for e in b.update(dt):
 			_on_event(e)
+		som.quadro()
 		if _save_in > 0.0:
 			_save_in -= dt
 			if _save_in <= 0.0:
@@ -326,20 +346,16 @@ func _process(delta: float) -> void:
 
 func _on_event(e: Dictionary) -> void:
 	view.efeitos.evento(e)
+	som.evento(e)
 	# grava logo o que o jogador perde ou gasta; o dano no inimigo, no máximo 1 vez por segundo
 	if e["type"] in ["playerHit", "shieldBlock", "revive"] or (e["type"] == "heal" and not e.get("lifesteal", false)):
 		_save_in = 0.001
 	elif e["type"] == "enemyHit" and _save_in <= 0.0:
 		_save_in = 1.0
 	match e["type"]:
-		"shot":
-			sfx.play("shoot")
-		"telegraph":
-			sfx.play("telegraph")
 		"enemyHit":
 			if view.efeitos.estados.pode_clarear():  # com tiros rápidos, até 2 por segundo
 				view.boss_flash = BattleView.BOSS_FLASH
-			sfx.play("hit_big" if e["weak"] else "hit")
 			if e["weak"]:
 				hitstop = 0.06
 			view.shake = maxf(view.shake, 0.18 if e["weak"] else 0.07)
@@ -350,35 +366,27 @@ func _on_event(e: Dictionary) -> void:
 				_num(e["damage"], "enemy", e["weak"])
 		"playerHit":
 			view.shake = 0.35
-			sfx.play("hurt")
 			hitstop = 0.08
 			_num(e["damage"], "player")
 		"heal":
 			_num(e.get("amount", 0.0), "heal")
 			if not e.get("lifesteal", false):
-				sfx.play("heal")
 				_say("POÇÃO")
 		"shieldBlock":
 			_say("ESCUDO")
-			sfx.play("perfect")
 			view.shake = maxf(view.shake, 0.12)
 		"revive":
 			campaign.use_revive()
 			_say("A BRASA REACENDE")
-			sfx.play("heal")
 		"enemyHeal":
 			_num(e["amount"], "enemy_heal")
-			sfx.play("enemy_heal")
 		"perfect":
 			_say("PERFEITO")
-			sfx.play("perfect")
 		"stun":
 			_say("ATORDOADO")
-			sfx.play("hit_big")
 			view.shake = maxf(view.shake, 0.2)
 		"fury":
 			_say("FÚRIA")
-			sfx.play("fury")
 			view.shake = 0.5
 
 # ---------- entrada ----------
@@ -438,7 +446,7 @@ func _on_key(event: InputEventKey) -> void:
 			if paused:
 				_resume()
 			else:
-				_set_paused(true)
+				_pause()
 		return
 	if paused or countdown > 0.0:
 		return
