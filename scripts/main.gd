@@ -29,7 +29,7 @@ func _ready() -> void:
 	add_child(sfx)
 	menu.pause_requested.connect(func(): _set_paused(true))
 	menu.resume_requested.connect(_resume)
-	menu.points_button.pressed.connect(func(): menu.open_rewards(campaign.progression))
+	menu.points_button.pressed.connect(_open_points)
 	menu.title_requested.connect(_back_to_title)
 	menu.start_requested.connect(func():
 		if state == "title":
@@ -125,6 +125,13 @@ func _set_paused(on: bool) -> void:
 	if paused:
 		_save_fight()
 	menu.show_pause(paused)
+
+## Botão ATRIBUTOS fora da luta. Com luta salva é só leitura, como na pausa (23/12/2026).
+func _open_points() -> void:
+	if campaign.fight.is_empty():
+		menu.open_rewards(campaign.progression)
+	else:
+		menu.open_points(campaign.progression, false)
 
 ## Mostra os botões certos para o estado atual (pause só na luta; atributos fora dela).
 func _update_menu() -> void:

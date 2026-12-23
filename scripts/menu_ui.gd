@@ -415,7 +415,7 @@ func _build_points_panel() -> void:
 	buttons.add_child(back)
 	box.add_child(buttons)
 
-## editable = false: só visualizar (no pause, durante a luta).
+## editable = false: só visualizar (no pause, ou no título com luta salva).
 func open_points(prog: Progression, editable: bool) -> void:
 	_prog = prog
 	_editable = editable
@@ -495,7 +495,8 @@ func _refresh() -> void:
 	_points_cards.text = _cards_label(p)
 	_owned.visible = p.pending_cards > 0
 	if p.pending_cards > 0:
-		_owned.text = "Carta para escolher: toque em VOLTAR e em ATRIBUTOS."
+		_owned.text = "Carta para escolher: toque em VOLTAR e em ATRIBUTOS." if _editable \
+			else "Carta pendente: você escolhe depois da luta."
 
 	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] + _draft["cri"] > 0
 	_confirm.visible = _editable
