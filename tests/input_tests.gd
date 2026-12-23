@@ -144,6 +144,7 @@ func _test_saved_fight() -> void:
 	# app fechado: abre de novo pelo arquivo
 	b.enemy["hp"] = 77.0
 	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	main._set_paused(false)  # perder o foco pausa; aqui a luta segue
 	main.campaign = SaveGame.load_campaign(main.save_path)
 	main._new_battle()
 	main._update_menu()

@@ -20,6 +20,7 @@ var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
 var now := 0.0
 var end_t := 0.0
 var _ptr := {}
+var _web_hide: JavaScriptObject  # guardado aqui: sem referência o ouvinte da página é apagado
 
 func _ready() -> void:
 	menu = MenuUI.new()
@@ -37,6 +38,7 @@ func _ready() -> void:
 	menu.new_game_requested.connect(_new_game)
 	_new_battle()
 	_clear_title_attacks()
+	_listen_page_hide()
 
 # ---------- salvamento (SaveGame) ----------
 static func _load_or_new() -> Campaign:
@@ -63,11 +65,27 @@ func _save_fight() -> void:
 	campaign.fight = view.battle.snapshot()
 	_save()
 
-## Celular: o app foi para segundo plano ou está fechando.
+## O app perdeu o foco, foi para segundo plano ou está fechando: pausa (e salva) a luta.
+## No navegador só chega o WINDOW_FOCUS_OUT; trocar de aba ou de app vem por _listen_page_hide().
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] \
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] \
 			and is_node_ready():
-		_save_fight()
+		_on_focus_lost()
+
+func _on_focus_lost() -> void:
+	if state == "play":  # fora da luta não mexe em nenhum painel
+		_set_paused(true)
+
+## 23/12/2026: a Godot não avisa quando a página do navegador some (aba ou app trocado, tela apagada).
+func _listen_page_hide() -> void:
+	if not OS.has_feature("web"):
+		return
+	var doc := JavaScriptBridge.get_interface("document")
+	_web_hide = JavaScriptBridge.create_callback(func(args: Array):
+		if args[0].type == "pagehide" or doc.hidden:
+			_on_focus_lost())
+	doc.addEventListener("visibilitychange", _web_hide)
+	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _web_hide)
 
 ## MENU INICIAL na pausa (22/12/2026): a luta fica salva como está e LUTAR continua dela.
 func _back_to_title() -> void:
