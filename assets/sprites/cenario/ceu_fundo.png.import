@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chsiv74bhywxc"
-path="res://.godot/imported/sky.png-e60347a03dfb00496d53d3cca2f20e8a.ctex"
+uid="uid://dbbp5kyiiqpgg"
+path="res://.godot/imported/ceu_fundo.png-2de5c6335f2552df36f092ccfce957a5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/sky.png"
-dest_files=["res://.godot/imported/sky.png-e60347a03dfb00496d53d3cca2f20e8a.ctex"]
+source_file="res://assets/sprites/cenario/ceu_fundo.png"
+dest_files=["res://.godot/imported/ceu_fundo.png-2de5c6335f2552df36f092ccfce957a5.ctex"]
 
 [params]
 

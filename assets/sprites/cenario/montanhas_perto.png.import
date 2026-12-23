@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcuai8hqij5ky"
-path="res://.godot/imported/pillar.png-d0b9bff2f171d7a3f4b9174e4d744acb.ctex"
+uid="uid://cyodwmsip6l75"
+path="res://.godot/imported/montanhas_perto.png-50b0ac453aca4a44a9dac7c0b414928d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/pillar.png"
-dest_files=["res://.godot/imported/pillar.png-d0b9bff2f171d7a3f4b9174e4d744acb.ctex"]
+source_file="res://assets/sprites/cenario/montanhas_perto.png"
+dest_files=["res://.godot/imported/montanhas_perto.png-50b0ac453aca4a44a9dac7c0b414928d.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

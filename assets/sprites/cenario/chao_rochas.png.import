@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf68x4lk8ktkc"
-path="res://.godot/imported/ridge1.png-8557b7a745059428dd8c27c6af410958.ctex"
+uid="uid://66a7v4f1ub4p"
+path="res://.godot/imported/chao_rochas.png-da5b096249927222f010284c990fc8b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ridge1.png"
-dest_files=["res://.godot/imported/ridge1.png-8557b7a745059428dd8c27c6af410958.ctex"]
+source_file="res://assets/sprites/cenario/chao_rochas.png"
+dest_files=["res://.godot/imported/chao_rochas.png-da5b096249927222f010284c990fc8b1.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

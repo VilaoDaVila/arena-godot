@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgt4al04xejp6"
-path="res://.godot/imported/ridge2.png-ae0e0c44bc90ca05e2a2477839e5958e.ctex"
+uid="uid://d3s6d1a3w25vt"
+path="res://.godot/imported/chao_ruido.png-6b6c13ef9100a92c705745e8c6b1d7b2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ridge2.png"
-dest_files=["res://.godot/imported/ridge2.png-ae0e0c44bc90ca05e2a2477839e5958e.ctex"]
+source_file="res://assets/sprites/cenario/chao_ruido.png"
+dest_files=["res://.godot/imported/chao_ruido.png-6b6c13ef9100a92c705745e8c6b1d7b2.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
