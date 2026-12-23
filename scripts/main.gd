@@ -173,7 +173,6 @@ func _new_battle() -> void:
 	_auto_points = false
 	countdown = 0.0
 	view.cam.ca = view.battle.player["angle"]
-	view.fx.clear()
 	view.nums.clear()
 	view.boss_flash = 0.0
 	view.shake = 0.0
@@ -287,9 +286,6 @@ func _process(delta: float) -> void:
 	view.msg_t = maxf(0.0, view.msg_t - dt)
 	view.boss_flash = maxf(0.0, view.boss_flash - dt)
 	view.tick(dt)
-	for f in view.fx:
-		f["a"] += dt
-	view.fx = view.fx.filter(func(f): return f["a"] < 0.4)
 	for n in view.nums:
 		n["a"] += dt
 	view.nums = view.nums.filter(func(n): return n["a"] < BattleView.NUM_LIFE)
@@ -329,6 +325,7 @@ func _process(delta: float) -> void:
 	view.queue_redraw()
 
 func _on_event(e: Dictionary) -> void:
+	view.efeitos.evento(e)
 	# grava logo o que o jogador perde ou gasta; o dano no inimigo, no máximo 1 vez por segundo
 	if e["type"] in ["playerHit", "shieldBlock", "revive"] or (e["type"] == "heal" and not e.get("lifesteal", false)):
 		_save_in = 0.001
@@ -340,12 +337,12 @@ func _on_event(e: Dictionary) -> void:
 		"telegraph":
 			sfx.play("telegraph")
 		"enemyHit":
-			view.boss_flash = 0.12
+			if view.efeitos.estados.pode_clarear():  # com tiros rápidos, até 2 por segundo
+				view.boss_flash = BattleView.BOSS_FLASH
 			sfx.play("hit_big" if e["weak"] else "hit")
 			if e["weak"]:
 				hitstop = 0.06
 			view.shake = maxf(view.shake, 0.18 if e["weak"] else 0.07)
-			view.fx.append({"k": "hit", "a": 0.0, "big": e["weak"]})
 			if e.get("crit", false):
 				_num(e["damage"], "crit", true)
 				view.shake = maxf(view.shake, 0.12)
@@ -355,10 +352,8 @@ func _on_event(e: Dictionary) -> void:
 			view.shake = 0.35
 			sfx.play("hurt")
 			hitstop = 0.08
-			view.fx.append({"k": "flash", "a": 0.0})
 			_num(e["damage"], "player")
 		"heal":
-			view.fx.append({"k": "heal", "a": 0.0})
 			_num(e.get("amount", 0.0), "heal")
 			if not e.get("lifesteal", false):
 				sfx.play("heal")
@@ -371,7 +366,6 @@ func _on_event(e: Dictionary) -> void:
 			campaign.use_revive()
 			_say("A BRASA REACENDE")
 			sfx.play("heal")
-			view.fx.append({"k": "heal", "a": 0.0})
 		"enemyHeal":
 			_num(e["amount"], "enemy_heal")
 			sfx.play("enemy_heal")

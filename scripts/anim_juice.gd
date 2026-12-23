@@ -1,7 +1,7 @@
 class_name AnimJuice
 extends RefCounted
 ## Animação "de acabamento" (só apresentação): achatar/esticar, recuo ao levar golpe,
-## entrada e morte do inimigo, rastro da rolagem, poeira do pouso, brasas da fúria.
+## entrada e morte do inimigo, rastro da rolagem e poeira do pouso (as nuvens são desenhadas em EstadoJogador).
 ## Lê o estado de Battle e nunca altera regras. Não muda o desenho dos personagens:
 ## só move, escala e gira o que já existe (sprites do jogador e formas dos mobs).
 
@@ -12,10 +12,11 @@ var e_strike := 9.0   # tempo desde que um ataque do inimigo disparou
 var p_hit := 9.0      # tempo desde que o jogador levou dano
 var p_land := 9.0     # tempo desde o pouso do pulo
 var p_shot := 9.0     # tempo desde o início do disparo
-var trail: Array = [] # rolagem: {"ang", "f", "flip", "a"}
+const DUST_LIFE := 0.45
+const TRAIL_LIFE := 0.22
+const TRAIL_LIFE_PERFECT := 0.4
+var trail: Array = [] # rolagem: {"ang", "f", "flip", "a", "vida", "azul": rolagem PERFEITA}
 var dust: Array = []  # poeira: {"ang", "a", "big"}
-var ash: Array = []   # morte do inimigo: {"p": Vector2 local, "v": Vector2, "a"}
-var embers: Array = [] # fúria: {"x", "y", "v", "a"} em coordenadas locais do inimigo
 var _for: Battle
 var _ehp := 0.0
 var _php := 0.0
@@ -23,17 +24,16 @@ var _live := 0
 var _jump := false
 var _shoot := 0.0
 var _trail_cd := 0.0
-var _ember_cd := 0.0
-var _dead_fx := false
+var _perfect := false  # a rolagem atual foi PERFEITA
 
 func update(b: Battle, dt: float, state: String, player_frame: Callable, player_pose: Callable) -> void:
 	if b != _for:
 		_for = b
 		t = 0.0
 		e_hit = 9.0; e_strike = 9.0; p_hit = 9.0; p_land = 9.0; p_shot = 9.0
-		trail.clear(); dust.clear(); ash.clear(); embers.clear()
+		trail.clear(); dust.clear()
 		_ehp = b.enemy["hp"]; _php = b.player["hp"]; _live = 0; _jump = false; _shoot = 0.0
-		_dead_fx = false
+		_perfect = false
 	t += dt
 	e_hit += dt; e_strike += dt; p_hit += dt; p_land += dt; p_shot += dt
 	var p: Dictionary = b.player
@@ -63,38 +63,27 @@ func update(b: Battle, dt: float, state: String, player_frame: Callable, player_
 	# rastro da rolagem
 	_trail_cd -= dt
 	if p["rolling"] and _trail_cd <= 0.0:
-		_trail_cd = 0.045
+		_trail_cd = 0.09 if _perfect else 0.045
 		var pf: Dictionary = player_frame.call()
-		trail.append({"ang": p["angle"], "f": pf["f"], "flip": pf["flip"], "a": 0.0, "pose": player_pose.call()})
+		trail.append({"ang": p["angle"], "f": pf["f"], "flip": pf["flip"], "a": 0.0, "pose": player_pose.call(),
+			"azul": _perfect, "vida": TRAIL_LIFE_PERFECT if _perfect else TRAIL_LIFE})
 		if trail.size() % 2 == 0:
 			dust.append({"ang": p["angle"], "a": 0.0, "big": false})
+	if not p["rolling"]:
+		_perfect = false
 	for x in trail:
 		x["a"] += dt
-	trail = trail.filter(func(x): return x["a"] < 0.22)
+	trail = trail.filter(func(x): return x["a"] < x["vida"])
 	for d in dust:
 		d["a"] += dt
-	dust = dust.filter(func(d): return d["a"] < 0.45)
-	# brasas da fúria
-	_ember_cd -= dt
-	if e["fury"] and state == "play" and _ember_cd <= 0.0:
-		_ember_cd = 0.07
-		embers.append({"x": randf_range(-70.0, 70.0), "y": randf_range(-30.0, -10.0), "v": randf_range(60.0, 120.0), "a": 0.0})
-	for m in embers:
-		m["a"] += dt
-		m["y"] -= m["v"] * dt
-		m["x"] += sin(m["a"] * 6.0 + m["v"]) * 20.0 * dt
-	embers = embers.filter(func(m): return m["a"] < 1.2)
-	# cinzas quando o inimigo cai
-	if (state == "win" or state == "done") and not _dead_fx:
-		_dead_fx = true
-		for i in range(26):
-			ash.append({"p": Vector2(randf_range(-60.0, 60.0), randf_range(-170.0, -10.0)),
-				"v": Vector2(randf_range(-30.0, 30.0), randf_range(-90.0, -30.0)), "a": randf_range(-0.2, 0.0)})
-	for s in ash:
-		s["a"] += dt
-		if s["a"] > 0.0:
-			s["p"] += s["v"] * dt
-	ash = ash.filter(func(s): return s["a"] < 1.4)
+	dust = dust.filter(func(d): return d["a"] < DUST_LIFE)
+
+## PERFEITO: a última cópia da rolagem e as próximas viram silhuetas azuladas, que duram mais.
+func rolagem_perfeita() -> void:
+	_perfect = true
+	if not trail.is_empty():
+		trail[-1]["azul"] = true
+		trail[-1]["vida"] = TRAIL_LIFE_PERFECT
 
 ## Mola amortecida: 1 no início, oscila e some.
 static func spring(x: float, freq: float = 22.0, damp: float = 9.0) -> float:

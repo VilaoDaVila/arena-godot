@@ -35,11 +35,11 @@ var game_state := "title"
 var end_t := 0.0
 var now := 0.0
 var shake := 0.0
-var boss_flash := 0.0
+const BOSS_FLASH := 0.12
+var boss_flash := 0.0  # clareia o inimigo ao levar flecha (vai de BOSS_FLASH a 0)
 var msg := ""
 var msg_t := 0.0
 var countdown := 0.0  # > 0: contagem "3, 2, 1" antes de a luta voltar
-var fx: Array = []
 # números flutuantes: {"v": float, "kind": "enemy"|"player"|"heal", "a": idade, "dx": desvio, "big": bool}
 var nums: Array = []
 const NUM_LIFE := 0.9
@@ -55,6 +55,7 @@ var is_boss := false
 var title_info := {}
 # rastro das barras de vida (só visual)
 var juice := AnimJuice.new()  # acabamento das animações (só visual)
+var efeitos := Efeitos.new(self)  # golpes, partículas e estados (scripts/efeitos)
 # esqueleto do arqueiro desenhado por código (alvos suavizados a cada quadro) e capa que balança
 var _rig := {}
 var _rig_for: Battle
@@ -156,75 +157,6 @@ func tile_offsets(wp: float) -> Array:
 		out.append(o)
 		o += wp
 	return out
-
-# ---------- golpes ----------
-func _ground_hazards() -> void:
-	var ar := GameConfig.ARENA_RADIUS
-	var pr := GameConfig.ORBIT_RADIUS
-	# Golpe seguinte de um padrão: se já há outro golpe ativo, o aviso pisca mais forte e mais grosso,
-	# para não se perder enquanto o jogador rola do primeiro (só visual; as regras não mudam).
-	var any_live := false
-	for h0 in battle.hazards:
-		if h0["age"] >= h0["telegraph"]:
-			any_live = true
-	for h in battle.hazards:
-		var live: bool = h["age"] >= h["telegraph"]
-		var u := minf(1.0, h["age"] / h["telegraph"])
-		var wk := 1.0  # espessura extra do aviso do golpe seguinte
-		if any_live and not live:
-			var pulse := 0.5 + 0.5 * sin(h["age"] * 22.0)
-			u = minf(1.0, 0.55 + 0.45 * u) * (0.75 + 0.25 * pulse)
-			wk = 1.6 + 0.4 * pulse
-		match h["kind"]:
-			"beam":
-				var pts: Array = [Vector2(CX, CY)]
-				pts.append_array(_arc(ar, h["angle"] - h["width"], h["angle"] + h["width"], maxi(4, ceili(h["width"] * 10.0))))
-				_poly(pts, Color(1.0, 0.27, 0.16, 0.85) if live else Color(0.86, 0.16, 0.12, 0.15 + 0.3 * u))
-			"ring":
-				if not live:
-					var p := _pts(_arc(pr, 0, TAU, 72))
-					var col := Color(1.0, 0.35, 0.24, 0.35 + 0.55 * u)
-					var i := 0
-					while i + 1 < p.size():
-						draw_line(p[i], p[i + 1], col, 4.0 * wk)
-						i += 2
-			"gapring":
-				if not live:  # aviso em roxo, com a brecha marcada em verde
-					var gw: float = h["gap_width"]
-					var gp := _pts(_arc(pr, h["gap"] + gw, h["gap"] + TAU - gw, 64))
-					var gcol := Color(0.75, 0.35, 1.0, 0.35 + 0.55 * u)
-					var j := 0
-					while j + 1 < gp.size():
-						draw_line(gp[j], gp[j + 1], gcol, 5.0 * wk)
-						j += 2
-					_line(_arc(pr, h["gap"] - gw, h["gap"] + gw, 10), Color(0.4, 1.0, 0.5, 0.4 + 0.5 * u), 4.0)
-			"orb":
-				var t := _pos(h["angle"], pr)
-				_poly(_arc(40.0 if live else 40.0 * u, 0, TAU, 20, t.x, t.y),
-					Color(1.0, 0.47, 0.27, 0.85) if live else Color(0.86, 0.16, 0.12, 0.15 + 0.3 * u))
-			"sweep":
-				var a: float = h["angle"] if live else h["start"]
-				_poly(_quad(a, 5.0 if live else 3.0 * wk), Color(1.0, 0.35, 0.2, 0.9) if live else Color(0.86, 0.16, 0.12, 0.3 + 0.5 * u))
-
-func _standing_hazards() -> void:
-	var ar := GameConfig.ARENA_RADIUS
-	var pr := GameConfig.ORBIT_RADIUS
-	for h in battle.hazards:
-		if h["age"] < h["telegraph"]:
-			continue
-		match h["kind"]:
-			"beam":
-				_wall(_arc(ar, h["angle"] - h["width"], h["angle"] + h["width"], maxi(4, ceili(h["width"] * 10.0))), 60.0, Color(1.0, 0.31, 0.16, 0.32))
-			"ring":
-				_wall(_arc(h["radius"], 0, TAU, 56), 11.0, Color(1.0, 0.43, 0.24, 0.8))
-			"gapring":  # mais alto que o anel comum: não dá para pular
-				var gw2: float = h["gap_width"]
-				_wall(_arc(h["radius"], h["gap"] + gw2, h["gap"] + TAU - gw2, 56), 40.0, Color(0.7, 0.3, 1.0, 0.75))
-			"sweep":
-				_wall([_pos(h["angle"], 0.0), _pos(h["angle"], ar)], 11.0, Color(1.0, 0.43, 0.24, 0.9))
-			"orb":
-				var t := _pos(h["angle"], pr)
-				_wall(_arc(40, 0, TAU, 16, t.x, t.y), 50.0, Color(1.0, 0.43, 0.24, 0.45))
 
 # ---------- personagens ----------
 func _boss_frame(rec: bool, cast: bool) -> int:
@@ -355,6 +287,8 @@ func _draw_boss() -> void:
 	var base: Vector2 = Vector2(q[0], q[1]) + jx["off"]
 	var eid := str(battle.enemy_def.get("id", ""))
 	var fd := _folha_inimigo(eid)
+	efeitos.estados.atras_inimigo(Vector2(q[0], q[1]), k, rec)
+	efeitos.kit.soltar()
 	if fd != null and _draw_mob_folha(fd, eid, look, base, q[2], jx):
 		pass
 	elif not jx["hide"]:
@@ -364,26 +298,8 @@ func _draw_boss() -> void:
 			_poly(_arc(60 * vs, 0, TAU, 20), Color(0, 0, 0, 0.5))
 			var f := (BF_FURY if battle.enemy["fury"] else 0) + _boss_frame(rec, cast)
 			_spr("boss", f, base.x, base.y, q[2] * vs, false, boss_flash > 0.0, look["tint"], jx["sq"], jx["rot"])
-	_draw_enemy_fx(Vector2(q[0], q[1]), k, rec)
-
-## Efeitos em volta do inimigo: estrelinhas de cansaço, brasas da fúria, cinzas ao morrer.
-func _draw_enemy_fx(c: Vector2, k: float, rec: bool) -> void:
-	if rec and game_state == "play":
-		for i in range(3):
-			var a := now * 3.0 + i * TAU / 3.0
-			var pos := c + Vector2(cos(a) * 34.0, -215.0 + sin(a) * 8.0) * k
-			var tw := 0.6 + 0.4 * sin(now * 9.0 + i)
-			UIStyle.diamond(self, pos, maxf(3.5, 5.0 * k) * tw, Color(1.0, 0.9, 0.55, 0.9))
-			UIStyle.diamond(self, pos, maxf(1.5, 2.0 * k) * tw, Color(1, 1, 1, 0.9))
-	for m in juice.embers:
-		var u: float = m["a"] / 1.2
-		draw_circle(c + Vector2(m["x"], m["y"]) * k, maxf(1.0, 3.0 * k * 2.0 * (1.0 - u)), Color(1.0, 0.45 + 0.3 * (1.0 - u), 0.15, 1.0 - u))
-	for s2 in juice.ash:
-		if s2["a"] < 0.0:
-			continue
-		var u2: float = s2["a"] / 1.4
-		var col := Color(0.25, 0.22, 0.22, 1.0 - u2) if int(s2["v"].x) % 2 == 0 else Color(1.0, 0.7, 0.35, 1.0 - u2)
-		draw_rect(Rect2(c + s2["p"] * k, Vector2.ONE * maxf(1.5, 5.0 * k * (1.0 - u2 * 0.5))), col)
+	efeitos.estados.frente_inimigo(Vector2(q[0], q[1]), k, rec)
+	efeitos.kit.soltar()
 
 ## Tipo do ataque no nome das linhas da folha (o anel com brecha usa a mesma pose da onda).
 func _tipo_ataque(h: Dictionary) -> String:
@@ -443,7 +359,8 @@ func _draw_mob_folha(fd: FolhaDesenhada, eid: String, look: Dictionary, base: Ve
 			id = "hit"
 	if id == "":
 		return false
-	var mod := Color(1.8, 1.8, 1.8) if boss_flash > 0.0 else Color.WHITE
+	var claro := 1.0 + 0.45 * boss_flash / BOSS_FLASH
+	var mod := Color(claro, claro, claro)
 	if id == "dead":
 		mod.a = 1.0 - smoothstep(1.0, 1.6, end_t)
 	var esc: float = Folhas.INIMIGO["escala_chefe"] if eid.ends_with("boss") else Folhas.INIMIGO["escala"]
@@ -475,20 +392,17 @@ func _draw_player() -> void:
 	var g2: Variant = cam.project(pp.x, pp.y, p["z"] * 0.8)
 	if g == null or g2 == null:
 		return
-	# poeira do pouso e da rolagem
-	for d in juice.dust:
-		var u: float = d["a"] / 0.45
-		var dp := _pos(d["ang"], GameConfig.ORBIT_RADIUS)
-		var r: float = (8.0 + u * (26.0 if d["big"] else 14.0))
-		_line(_arc(r, 0, TAU, 16, dp.x, dp.y), Color(0.75, 0.68, 0.55, 0.45 * (1.0 - u)), 2.0)
+	efeitos.estados.atras_jogador()
+	efeitos.kit.soltar()
 	_poly(_arc(11, 0, TAU, 14, pp.x, pp.y), Color(0, 0, 0, 0.5 * (1.0 - p["z"] / 80.0)))
 	# rastro da rolagem (cópias que somem)
 	for tr in juice.trail:
 		var tp := _pos(tr["ang"], GameConfig.ORBIT_RADIUS)
 		var tq: Variant = cam.project(tp.x, tp.y, 0.0)
 		if tq != null:
-			var ua: float = 1.0 - tr["a"] / 0.22
-			_player_art(tq[0], tq[1], tq[2], Color(0.75, 0.8, 1.0, 0.35 * ua), Vector2.ONE, 0.0, tr["pose"], tr)
+			var ua: float = 1.0 - tr["a"] / tr["vida"]
+			var cor := Color(1.0, 3.4, 8.0, 0.55 * ua) if tr["azul"] else Color(0.75, 0.8, 1.0, 0.35 * ua)  # acima de 1: silhueta quase chapada
+			_player_art(tq[0], tq[1], tq[2], cor, Vector2.ONE, 0.0, tr["pose"], tr)
 	if p["invulnerable"] > 0.0 and p["invulnerable"] <= 0.9 and int(now * 20.0) % 2 == 1:
 		return  # pisca depois de levar dano
 	var pf := _player_frame()
@@ -513,22 +427,6 @@ func _draw_arrow(a: Dictionary) -> void:
 	draw_texture_rect(_sheets["arrow"].tex, Rect2(-ln, -maxf(2.0, 4.0 * h[2]), ln, maxf(4.0, 8.0 * h[2])), false)
 	draw_set_transform_matrix(_xf)
 
-func _draw_fx() -> void:
-	for f in fx:
-		var u: float = f["a"] / 0.4
-		match f["k"]:
-			"hit":
-				var b: Variant = cam.project(CX, CY, BOSS_Z)
-				if b != null:
-					var big: bool = f["big"]
-					draw_arc(Vector2(b[0], b[1]), (20.0 + u * (70.0 if big else 40.0)) * b[2], 0.0, TAU, 32,
-						Color(1.0, 0.84, 0.47, 1.0 - u), 5.0 if big else 3.0)
-			"flash":
-				draw_rect(Rect2(-60, -60, W + 120, H + 120), Color(0.7, 0.08, 0.08, maxf(0.0, 0.4 * (1.0 - u * 2.5))))
-			"heal":
-				var pp := _pos(battle.player["angle"], GameConfig.ORBIT_RADIUS)
-				_poly(_arc(10.0 + u * 50.0, 0, TAU, 18, pp.x, pp.y), Color(1.0, 0.82, 0.43, maxf(0.0, 0.55 * (1.0 - u))))
-
 ## Dano/cura na tela: branco = dano no inimigo, vermelho = dano no jogador, verde = cura.
 ## Só apresentação: o valor exibido é arredondado; o dano real continua sem arredondamento.
 func _draw_numbers() -> void:
@@ -548,6 +446,8 @@ func _draw_numbers() -> void:
 		col.a = 1.0 if u < 0.6 else maxf(0.0, 1.0 - (u - 0.6) / 0.4)
 		var size := (26 if n["kind"] == "crit" else 22) if n["big"] else 18
 		var pop := 1.0 + maxf(0.0, 0.35 - u) * 1.2  # cresce um pouco ao surgir
+		if n["kind"] == "crit":  # salta e assenta
+			pop = maxf(0.93, 1.0 + 0.7 * AnimJuice.spring(n["a"], 15.0, 9.0) * minf(1.0, 0.4 + n["a"] * 12.0))
 		var txt := ("+" if n["kind"] == "heal" or n["kind"] == "enemy_heal" else "") + big_number(n["v"])
 		if n["kind"] == "crit":
 			txt += "!"
@@ -577,6 +477,7 @@ func tick(dt: float) -> void:
 	_ghost_step(_ghost["e"], maxf(0.0, battle.enemy["hp"]) / battle.enemy["max_hp"], dt)
 	_ghost_step(_ghost["p"], maxf(0.0, battle.player["hp"]) / battle.player["max_hp"], dt)
 	juice.update(battle, dt, game_state, _player_frame, _player_pose)
+	efeitos.tick(dt)
 	_update_rig(dt)
 
 ## g = [rastro, último valor, espera]. Ao levar dano o rastro espera 0,45 s e depois desce; cura sobe junto.
@@ -756,7 +657,7 @@ func _draw() -> void:
 
 	for c in _camadas:
 		c.atualizar(_xf)
-	_ground_hazards()
+	efeitos.chao()
 
 	var bl: Array = []
 	for i in range(_pillars.size()):
@@ -781,12 +682,10 @@ func _draw() -> void:
 				bl.append({"d": aq[3], "t": "arrow", "a": a})
 	for h in battle.hazards:
 		if h["kind"] == "orb" and h["age"] < h["telegraph"]:
-			var tp := _pos(h["angle"], GameConfig.ORBIT_RADIUS)
-			var u: float = h["age"] / h["telegraph"]
-			var k := pow(u, 1.4)
-			var o: Variant = cam.project(CX + (tp.x - CX) * k, CY + (tp.y - CY) * k, 70.0 * (1.0 - u * u) + 8.0)
-			if o != null:
-				bl.append({"d": o[3], "t": "orb", "o": o})
+			var w: Dictionary = (efeitos.tipos["orb"] as EfeitoPedra).voo(h)
+			bl.append({"d": efeitos.kit.prof(w["p"]), "t": "orb", "h": h})
+	for passe in [0, 1]:
+		bl.append({"d": efeitos.prof_do_passe(passe), "t": "efeito", "passe": passe})
 	bl.sort_custom(func(x, y): return x["d"] > y["d"])
 	for e in bl:
 		match e["t"]:
@@ -796,9 +695,11 @@ func _draw() -> void:
 				if game_state != "title":  # no menu inicial a arena gira sem o arqueiro
 					_draw_player()
 			"arrow": _draw_arrow(e["a"])
-			"orb": _spr("orb", int(now * 10.0) % 4, e["o"][0], e["o"][1], e["o"][2])
-	_standing_hazards()
-	_draw_fx()
+			"orb": efeitos.pedra_caindo(e["h"])
+			"efeito": efeitos.em_pe(e["passe"])
+	efeitos.em_pe(2)
+	efeitos.estados.tela()
+	efeitos.kit.soltar()
 	_draw_numbers()
 
 	draw_set_transform_matrix(Transform2D.IDENTITY)
