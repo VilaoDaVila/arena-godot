@@ -67,25 +67,23 @@ var _sheets := {}
 var _folha_eid := ""
 var _folha_mob: FolhaDesenhada = null
 var _desenhos := {}  # folhas desenhadas à mão já procuradas (FolhaDesenhada ou null)
-var _sky: Texture2D
-var _ridge1: Texture2D
-var _ridge2: Texture2D
 var _font: Font
 var _xf := Transform2D.IDENTITY
-var _pillars: Array = []
+# cenário (scripts/cenario): céu, montanhas e chão são camadas atrás desta; as colunas entram na ordem de profundidade
+var _camadas: Array[CamadaCenario] = []
+var _colunas: Colunas
+var _pillars: Array = Cenario.colunas()
 
 func _ready() -> void:
 	_sheets["boss"] = SpriteSheet.new("res://assets/sprites/boss.png", 480, 464, 240, 404, 0.75, 6)
 	_sheets["player"] = SpriteSheet.new("res://assets/sprites/player.png", 128, 128, 64, 116, 0.5, 8)
-	_sheets["pillar"] = SpriteSheet.new("res://assets/sprites/pillar.png", 96, 220, 48, 210, 0.5, 3)
 	_sheets["orb"] = SpriteSheet.new("res://assets/sprites/orb.png", 64, 64, 32, 32, 0.5, 4)
 	_sheets["arrow"] = SpriteSheet.new("res://assets/sprites/arrow.png", 96, 16, 96, 8, 0.5, 1)
-	_sky = load("res://assets/sprites/sky.png")
-	_ridge1 = load("res://assets/sprites/ridge1.png")
-	_ridge2 = load("res://assets/sprites/ridge2.png")
 	_font = ThemeDB.fallback_font
-	for i in range(14):
-		_pillars.append({"a": i * TAU / 14.0 + 0.1, "h": 50.0 + float((i * 37) % 30), "fl": i % 2 == 0})
+	_camadas = [CamadaCeu.new(self), CamadaMontanhas.new(self), CamadaChao.new(self)]
+	for c in _camadas:
+		add_child(c)
+	_colunas = Colunas.new()
 
 # ---------- helpers ----------
 func _pos(th: float, r: float) -> Vector2:
@@ -149,39 +147,17 @@ func _spr(key: String, frame: int, x: float, y: float, sc: float, flip: bool = f
 	draw_texture_rect_region(S.tex, S.dst_rect(sc), S.src_rect(frame), mod)
 	draw_set_transform_matrix(_xf)
 
-func _tile_offsets(wp: float) -> Array:
+## Onde repetir uma imagem de fundo de largura wp (uma volta inteira da câmera) para cobrir a tela.
+## Sobra 60 de cada lado, porque a tela inclina e treme.
+func tile_offsets(wp: float) -> Array:
 	var out: Array = []
-	var ox := -cam.ca * wp / TAU
-	var o := fposmod(ox, wp) - wp
-	while o < W + 40.0:
+	var o := fposmod(-cam.ca * wp / TAU + 60.0, wp) - wp - 60.0
+	while o < W + 60.0:
 		out.append(o)
 		o += wp
 	return out
 
-# ---------- cenário ----------
-func _draw_sky() -> void:
-	draw_rect(Rect2(-60, -60, W + 120, HOR + 62), Color("#06050a"))
-	for o in _tile_offsets(720.0):
-		draw_texture_rect(_sky, Rect2(o, 0, 721, HOR), false)
-	for o in _tile_offsets(1080.0):
-		draw_texture_rect(_ridge1, Rect2(o, HOR + 2 - 80, 1081, 80), false)
-	for o in _tile_offsets(1440.0):
-		draw_texture_rect(_ridge2, Rect2(o, HOR + 2 - 80, 1441, 80), false)
-	draw_rect(Rect2(-60, HOR, W + 120, H - HOR + 60), Color("#0a0809"))
-
-func _draw_floor() -> void:
-	var ar := GameConfig.ARENA_RADIUS
-	var pr := GameConfig.ORBIT_RADIUS
-	_poly(_arc(ar, 0, TAU, 80), Color("#1b1715"))
-	_poly(_arc(150, 0, TAU, 56), Color("#211d1a"))
-	_poly(_arc(80, 0, TAU, 36), Color("#29241f"))
-	for i in range(12):
-		_line([_pos(i * TAU / 12.0, 82.0), _pos(i * TAU / 12.0, ar)], Color(0.59, 0.49, 0.27, 0.16), 1.0)
-	_line(_arc(pr, 0, TAU, 80), Color(0.59, 0.49, 0.27, 0.2), 1.0)
-	_line(_arc(ar, 0, TAU, 80), Color("#7a6733"), 3.0)
-	for i in range(12):  # névoa no horizonte
-		draw_rect(Rect2(-60, HOR + i * 5.0, W + 120, 5.0), Color(0.227, 0.082, 0.086, 0.55 * (1.0 - i / 12.0)))
-
+# ---------- golpes ----------
 func _ground_hazards() -> void:
 	var ar := GameConfig.ARENA_RADIUS
 	var pr := GameConfig.ORBIT_RADIUS
@@ -357,10 +333,6 @@ func _player_art(x: float, y: float, sc: float, tint: Color, sq: Vector2, rot: f
 	PlayerShape.draw(self, rig, pose["kind"], pose.get("u", 0.0), now, tint.a, Color(tint.r, tint.g, tint.b),
 		pose.get("dir", 1.0), _cape)
 	draw_set_transform_matrix(_xf)
-
-func _draw_pillar(q: Array, p: Dictionary, i: int) -> void:
-	var fr := 1 + int(now * 8.0 + i) % 2 if p["fl"] else 0
-	_spr("pillar", fr, q[0], q[1], q[2] * p["h"] / 70.0)
 
 func _cast_amount() -> float:
 	var cast := 0.0
@@ -782,8 +754,8 @@ func _draw() -> void:
 	_xf = Transform2D(rot, pivot - Transform2D(rot, Vector2.ZERO) * pivot + off)
 	draw_set_transform_matrix(_xf)
 
-	_draw_sky()
-	_draw_floor()
+	for c in _camadas:
+		c.atualizar(_xf)
 	_ground_hazards()
 
 	var bl: Array = []
@@ -791,7 +763,7 @@ func _draw() -> void:
 		var p: Dictionary = _pillars[i]
 		if Battle.angle_distance(p["a"], cam.ca) < 1.25:
 			continue
-		var pp := _pos(p["a"], GameConfig.ARENA_RADIUS + 16.0)
+		var pp := _pos(p["a"], Cenario.RAIO_COLUNAS)
 		var q: Variant = cam.project(pp.x, pp.y, 0.0)
 		if q != null:
 			bl.append({"d": q[3], "t": "pillar", "q": q, "p": p, "i": i})
@@ -818,7 +790,7 @@ func _draw() -> void:
 	bl.sort_custom(func(x, y): return x["d"] > y["d"])
 	for e in bl:
 		match e["t"]:
-			"pillar": _draw_pillar(e["q"], e["p"], e["i"])
+			"pillar": _colunas.desenhar(self, _xf, e["q"], e["p"], e["i"])
 			"boss": _draw_boss()
 			"player":
 				if game_state != "title":  # no menu inicial a arena gira sem o arqueiro
