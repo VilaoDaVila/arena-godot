@@ -11,6 +11,96 @@ func _eq(label: String, got, want) -> void:
 		failures += 1
 		printerr("FALHOU %s: obtido=%s esperado=%s" % [label, str(got), str(want)])
 
+# ---- 22/12/2026: dano por mob e baralho com melhorias ----
+func _test_damage_table() -> void:
+	var want := {
+		1: [[45, 70, 90], [55, 90, 110], [65, 105, 130], [60, 95, 120], [75, 120, 150], [90, 125, 165]],
+		2: [[65, 90, 115], [75, 110, 145], [90, 130, 170], [85, 120, 155], [105, 150, 195], [115, 155, 200]],
+		3: [[80, 110, 135], [100, 130, 165], [115, 155, 195], [110, 145, 180], [135, 180, 225], [140, 190, 240]],
+	}
+	var list := GameConfig.enemies()
+	for i in range(18):
+		var st: int = i / 6 + 1
+		_eq("dano " + list[i]["id"], list[i]["damage"].values(), want[st][i % 6])
+		if i % 6 < 5:
+			for k in range(3):
+				_eq("%s abaixo do chefe" % list[i]["id"], want[st][i % 6][k] < want[st][5][k], true)
+	_eq("Vitalidade +30", Stats.compute({"vit": 6})["hp"], 680.0)
+
+func _pct(x: float) -> String:
+	return "%d%%" % roundi(x)
+
+## O número que o texto da carta tem que mostrar, calculado a partir do efeito real.
+func _expected_number(c: Dictionary, lv: int, m: Dictionary) -> String:
+	match c["id"]:
+		"treino": return "+4" if lv == 1 else "(%d no total)" % (4 * lv)
+		"corpo_forte": return "+%d Vitalidade (+%d HP)" % [6 * lv, 6 * lv * GameConfig.VIT_HP]
+		"pulmao_ferro": return "+%d Vigor (+%d de" % [6 * lv, 6 * lv * GameConfig.VIG_STAMINA]
+		"braco_firme": return "+%d Força (+%s" % [6 * lv, _pct(6 * lv * GameConfig.STR_DAMAGE_PERCENT)]
+		"olho_rapido": return "+%d Destreza (+%s" % [3 * lv, _pct(3 * lv * GameConfig.DEX_APS_PERCENT)]
+		"instinto": return "+%d Crítico (+%s" % [2 * lv, _pct(2 * lv * GameConfig.CRI_CRIT_PERCENT)]
+		"equilibrio": return "+%d em" % (2 * lv)
+		"corda_leve": return "custa %d " % (GameConfig.SHOOT_COST + m["shoot_cost_add"])
+		"misericordia": return "+" + _pct(m["low_hp_bonus"])
+		"olho_atento", "olho_falcao": return "+" + _pct(m["crit_add"])
+		"dedos_ageis", "maos_febris": return "+" + _pct((m["aps_mult"] - 1.0) * 100.0)
+		"couro_grosso": return "+%d " % m["hp_flat"]
+		"pocao_encorpada": return "cura " + _pct(GameConfig.POTION_HEAL_PERCENT + m["potion_heal_add"])
+		"folego_brasa": return _pct((m["stamina_regen_mult"] - 1.0) * 100.0)
+		"carrasco": return "para x" + str(snappedf(GameConfig.RECOVER_MULTIPLIER + m["recover_mult_add"], 0.1)).trim_suffix(".0").replace(".", ",")
+		"flecha_dupla": return "Todo tiro" if m["double_shot"] == 1.0 else "cada %d tiros" % m["double_shot"]
+		"ponta_serrilhada": return "triplo" if lv == 1 else "x" + str(GameConfig.CRIT_DAMAGE_MULT + m["crit_damage_add"]).trim_suffix(".0").replace(".", ",")
+		"contra_ataque": return "+" + _pct(m["counter_bonus"])
+		"fonte_viva": return "1 estágio" if lv == 1 else "cura %s a mais" % _pct(m["potion_heal_add"])
+		"escudo_cinzas": return "primeiro golpe" if lv == 1 else "%d primeiros" % m["shield"]
+		"pe_leve": return "devolve %d " % (GameConfig.PERFECT_REFUND + m["perfect_refund_add"])
+		"sanguessuga": return "cura %d " % m["lifesteal_flat"]
+		"terceiro_frasco": return "+%d po" % m["potions_add"]
+		"brasa_eterna": return "com " + _pct(CartasConfig.REVIVE_PERCENT + m["revive_percent_add"])
+		"olho_tempestade": return "uma flecha" if lv == 1 else "+" + _pct(m["perfect_shot_bonus"])
+		"ganancia": return "+" + _pct((m["xp_mult"] - 1.0) * 100.0)
+	return "+" + _pct((m["damage_mult"] - 1.0) * 100.0)
+
+func _test_card_levels() -> void:
+	for c in CartasConfig.CARDS:
+		var id: String = c["id"]
+		_eq("textos II e III: " + id, c["up_texts"].size(), 2)
+		for lv in [1, 2, 3]:
+			var owned: Array = []
+			owned.resize(lv)
+			owned.fill(id)
+			var m := Cartas.combine_mods(owned)
+			var text := CartasConfig.text_at(c, lv)
+			var num := _expected_number(c, lv, m)
+			_eq("texto %s %d mostra '%s': %s" % [id, lv, num, text], text.contains(num), true)
+			_eq("cópias %s %d" % [id, lv], Cartas.copies_left(c, owned), 3 - lv)
+			_eq("oferta %s %d" % [id, lv], Cartas.can_offer(c, owned), lv < 3)
+		if c.has("up_mods"):
+			for lv in [2, 3]:
+				var full := Cartas.neutral_mods()
+				full.merge(c["up_mods"][lv - 2], true)
+				var rep: Array = []
+				rep.resize(lv)
+				rep.fill(id)
+				_eq("efeito total %s %d" % [id, lv], Cartas.combine_mods(rep), full)
+	_eq("mais de 3 iguais = nível III", Cartas.combine_mods(["ponta_afiada", "ponta_afiada", "ponta_afiada", "ponta_afiada"]),
+		Cartas.combine_mods(["ponta_afiada", "ponta_afiada", "ponta_afiada"]))
+	_eq("nome II", CartasConfig.name_at(CartasConfig.by_id("carrasco"), 2), "Carrasco II")
+	_eq("teto do Olho do Falcão III", Stats.compute({"cri": 20}, 0, Cartas.combine_mods(["olho_falcao", "olho_falcao", "olho_falcao"]))["crit"], 85.0)
+	# escolher a mesma carta 3 vezes: os pontos somam e ela sai do baralho
+	var p := Progression.new()
+	for i in range(3):
+		p.grant_card()
+		p.card_offer = ["corpo_forte", "treino", "carrasco"]
+		_eq("escolhe Corpo Forte %d" % (i + 1), p.pick_card("corpo_forte"), true)
+	_eq("Corpo Forte III: HP", p.stats()["hp"], 1040.0)
+	_eq("Corpo Forte fora do baralho", Cartas.can_offer(CartasConfig.by_id("corpo_forte"), p.cards), false)
+	var rng := SeededRng.new(3)
+	var seen := false
+	for i in range(500):
+		seen = seen or Cartas.draw_offer(p.cards, ["C"], rng).has("corpo_forte")
+	_eq("esgotada nunca é sorteada", seen, false)
+
 func _init() -> void:
 	var c := Campaign.new()
 	_eq("18 batalhas", c.order.size(), 18)
@@ -49,7 +139,7 @@ func _init() -> void:
 	_eq("xp total com C", c.progression.xp(), 1200.0)
 
 	# dano dos mobs: faixa "normal" do chefe vira "common" do mob
-	for pair in [["s1_mob1", 50], ["s2_mob3", 70], ["s3_mob5", 90]]:
+	for pair in [["s1_mob1", 45], ["s2_mob3", 90], ["s3_mob5", 135]]:
 		var b := Battle.new(GameConfig.enemy_by_id(pair[0]), Stats.compute({}, 0), SeededRng.new(7))
 		b.enemy["timer"] = 1e9
 		b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.3})
@@ -95,7 +185,7 @@ func _init() -> void:
 					hit = true
 		_eq("brecha %s" % pair[0], hit, pair[1])
 
-	# vampirismo do mob 4: 60% de 50
+	# vampirismo do mob 4: 60% de 60
 	var v := Battle.new(GameConfig.enemy_by_id("s1_mob4"), Stats.compute({}, 0), SeededRng.new(7))
 	v.enemy["timer"] = 1e9
 	v.enemy["hp"] = 100.0
@@ -105,8 +195,8 @@ func _init() -> void:
 		for e in v.update(1.0 / 60.0):
 			if e["type"] == "enemyHeal":
 				healed += e["amount"]
-	_eq("vampirismo", healed, 30.0)
-	_eq("hp após vampirismo", v.enemy["hp"], 130.0)
+	_eq("vampirismo", healed, 36.0)
+	_eq("hp após vampirismo", v.enemy["hp"], 136.0)
 
 	# regeneração do mob 2: 6% de 400 ao terminar um padrão; chefe não cura
 	for pair in [["s1_mob2", true], ["s1_boss", false]]:
@@ -244,7 +334,7 @@ func _init() -> void:
 		var mx: float = sb.player["max_stamina"]
 		sb.roll(1)
 		_eq("rolar custa 150 (vig %d)" % vg, sb.player["stamina"], mx - 150.0)
-	for case in [["s1_mob1", false, "beam", 50], ["s1_mob1", true, "beam", 80], ["s1_boss", true, "beam", 100], ["s2_mob1", false, "sweep", 130]]:
+	for case in [["s1_mob1", false, "beam", 45], ["s1_mob1", true, "beam", 70], ["s1_boss", true, "beam", 125], ["s2_mob1", false, "sweep", 115]]:
 		var tb := Battle.new(GameConfig.enemy_by_id(case[0]), Stats.compute({}, 0), SeededRng.new(7))
 		tb.enemy["timer"] = 1e9
 		tb.enemy["signature"] = case[1]
@@ -288,6 +378,9 @@ func _init() -> void:
 	var iev := []
 	for i in range(18): iev.append_array(ib.update(1.0 / 60.0))
 	_eq("sem PERFEITO piscando após dano", iev.any(func(e): return e["type"] == "perfect" or e["type"] == "playerHit"), false)
+
+	_test_damage_table()
+	_test_card_levels()
 
 	# --- save (14/12) ---
 	var sc := Campaign.new()
@@ -353,7 +446,7 @@ func _init() -> void:
 		var nf := Campaign.ng_plus_factors(ni, lvs[ni])
 		_eq("NG+: no nível esperado, 1,5x vida e 1,25x dano (%d)" % ni, absf(nf["hp"] - 1.5) < 1e-9 and absf(nf["damage"] - 1.25) < 1e-9, true)
 	var f30 := Campaign.ng_plus_factors(17, 30)
-	_eq("NG+: chefe 3 no nível 30 (igual ao JS)", [snappedf(f30["hp"], 0.01), snappedf(f30["damage"], 0.01)], [2.33, 1.37])
+	_eq("NG+: chefe 3 no nível 30 (igual ao JS)", [snappedf(f30["hp"], 0.01), snappedf(f30["damage"], 0.01)], [2.33, 1.48])  # 1,25 x 710/601 de vida normal (VIT +30)
 	_eq("save: versão errada", SaveGame.from_dict({"version": 99, "index": 0, "progression": {}}), null)
 	_eq("save: sem progressão", SaveGame.from_dict({"version": 2, "index": 0}), null)
 	var tpath := "user://teste_save.json"

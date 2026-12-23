@@ -20,7 +20,7 @@ const BASE_HP := 500
 const BASE_STAMINA := 500
 const BASE_DAMAGE := 35.0  # documento: 100; 35 por pedido do usuário (13/12/2026)
 # 14/12/2026: 1 ponto por nível até o 30, então cada ponto vale mais ou menos metade (antes 30 / 25 / 7% / 13%).
-const VIT_HP := 15
+const VIT_HP := 30  # 22/12/2026 (era 15): com o dano maior, investir em vida precisa valer a pena
 const VIG_STAMINA := 13
 const STR_DAMAGE_PERCENT := 3.5
 const POINTS_PER_LEVEL := 1
@@ -50,10 +50,14 @@ const MOB_DAMAGE := {
 	2: {"common": 70, "heavy": 100, "special": 130},
 	3: {"common": 90, "heavy": 120, "special": 150},
 }
+# 22/12/2026 (pedido do usuário: variar mais e dificultar): o dano da tabela muda a cada mob do nível (1 a 5),
+# arredondado de 5 em 5. O mob 4 sobe menos porque já é um dos que mais tiram vida.
+const MOB_DAMAGE_RAMP := [0.9, 1.1, 1.3, 1.2, 1.5]
+# Dano dos chefes também subiu em 22/12/2026 (antes 70/100/130, 90/125/160, 110/150/190): sempre acima dos mobs.
 const BOSSES := {
-	1: {"hp": 2500, "damage": {"normal": 70, "strong": 100, "special": 130}},
-	2: {"hp": 3500, "damage": {"normal": 90, "strong": 125, "special": 160}},
-	3: {"hp": 4500, "damage": {"normal": 110, "strong": 150, "special": 190}},
+	1: {"hp": 2500, "damage": {"normal": 90, "strong": 125, "special": 165}},
+	2: {"hp": 3500, "damage": {"normal": 115, "strong": 155, "special": 200}},
+	3: {"hp": 4500, "damage": {"normal": 140, "strong": 190, "special": 240}},
 }
 
 # Pedido do usuário (13/12/2026): HP dos mobs da tabela x4. Chefes não mudam. Espelha MOB_HP_MULTIPLIER.
@@ -62,12 +66,19 @@ const BOSS_HP_MULTIPLIER := 0.6  # chefes com 60% do HP do documento (13/12/2026
 # Cartas (13/12/2026): vida dos inimigos dos estágios 2 e 3 sobe (mobs e chefes). Espelha STAGE_HP_MULTIPLIER.
 const STAGE_HP_MULTIPLIER := {1: 1.0, 2: 1.15, 3: 1.25}
 
+## Dano de um mob (i = 0 a 4 dentro do nível): tabela x MOB_DAMAGE_RAMP, de 5 em 5.
+static func mob_damage(stage: int, i: int) -> Dictionary:
+	var out := {}
+	for k in MOB_DAMAGE[stage]:
+		out[k] = int(roundf(MOB_DAMAGE[stage][k] * MOB_DAMAGE_RAMP[i] / 5.0)) * 5
+	return out
+
 static func enemies() -> Array:
 	var list: Array = []
 	for stage in [1, 2, 3]:
 		for i in range(5):
 			list.append({"id": "s%d_mob%d" % [stage, i + 1], "stage": stage, "kind": "mob",
-				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": MOB_DAMAGE[stage]})
+				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": mob_damage(stage, i)})
 		list.append({"id": "s%d_boss" % stage, "stage": stage, "kind": "boss",
 			"hp": BOSSES[stage]["hp"] * BOSS_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": BOSSES[stage]["damage"]})
 	return list

@@ -30,10 +30,11 @@ func _touch(pressed: bool, pos: Vector2, index: int = 0) -> void:
 	e.position = pos
 	_send(e)
 
-func _drag(pos: Vector2, index: int = 0) -> void:
+func _drag(pos: Vector2, index: int = 0, relative: Vector2 = Vector2.ZERO) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = index
 	e.position = pos
+	e.relative = relative
 	_send(e)
 
 func _new_fight() -> Battle:
@@ -58,6 +59,71 @@ func _swipe(b: Battle, from: Vector2, delta: Vector2, index: int = 0) -> void:
 ## Quantas rolagens o jogador andou (positivo = deslizar para a esquerda).
 func _rolls(b: Battle, start_angle: float) -> int:
 	return roundi((b.player["angle"] - start_angle) / GameConfig.ROLL_DISTANCE)
+
+func _key(code: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+## Pausa → MENU INICIAL → LUTAR, e a tela CARTAS aberta pela pausa e pelos atributos.
+func _test_menus() -> void:
+	var c := Campaign.new()
+	c.index = 1
+	c.hp = 321.0
+	c.potion_cd = [2, 0]
+	c.progression.cards = ["ponta_afiada", "ponta_afiada", "brasa_eterna", "sangue_poder", "couro_grosso", "carrasco", "olho_atento", "treino", "sanguessuga"]
+	c.progression.unspent_points = 3
+	main.campaign = c
+	var menu: MenuUI = main.menu
+	var b := _new_fight()
+	var hp0: float = b.player["hp"]
+	b.player["hp"] = 10.0
+	b.player["potions"] = 0
+	c.use_revive()  # a Brasa foi gasta nesta luta
+	main.hitstop = 0.5
+	main._set_paused(true)
+	main._update_menu()
+	_eq("pausa aberta", [main.paused, menu.is_pause_open()], [true, true])
+	menu.title_requested.emit()
+	_eq("menu: título, sem pausa", [main.state, main.paused, menu.is_pause_open(), main.hitstop], ["title", false, false, 0.0])
+	_eq("menu: campanha igual", [c.index, c.hp, c.potion_cd, c.revive_used], [1, 321.0, [2, 0], false])
+	main._update_menu()
+	_eq("menu: botões do título", [menu.start_button.visible, menu.pause_button.visible], [true, false])
+	menu.start_requested.emit()
+	var b2: Battle = main.view.battle
+	_eq("lutar de novo", [main.state, b2 != b, b2.player["hp"], b2.player["potions"], b2.can_revive], ["play", true, hp0, 1, true])
+
+	# CARTAS pela pausa
+	main._set_paused(true)
+	menu._pause_cards.pressed.emit()
+	_eq("cartas pela pausa", [menu.is_owned_open(), menu.blocks(START), menu._owned_box.get_child_count()], [true, true, 8])
+	await process_frame
+	await process_frame
+	_touch(true, START)
+	for i in range(1, 11):
+		_drag(START + Vector2(0, -15 * i), 0, Vector2(0, -15))
+		await process_frame
+	_touch(false, START + Vector2(0, -150))
+	_eq("cartas: arrastar rola a lista", menu._owned_scroll.scroll_vertical > 50, true)
+	_key(KEY_ESCAPE)
+	_eq("Esc volta para a pausa", [menu.is_owned_open(), menu.is_pause_open(), main.paused], [false, true, true])
+	main._set_paused(false)
+
+	# CARTAS pelos atributos: o rascunho de pontos continua
+	main.state = "title"
+	menu.open_points(c.progression, true)
+	menu._change("vit", 1)
+	menu._points_cards.pressed.emit()
+	_eq("cartas pelos atributos", menu.is_owned_open(), true)
+	menu.close_owned()
+	_eq("volta com o rascunho", [menu.is_owned_open(), menu._points_panel.visible, menu._draft["vit"]], [false, true, 1])
+	menu.close_points()
+	c.progression.cards = []
+	menu.open_owned(c.progression)
+	_eq("sem cartas", [menu._owned_box.get_child_count(), menu._owned_sub.text.begins_with("Você ainda não")], [0, true])
+	menu.close_owned()
 
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
@@ -110,6 +176,8 @@ func _run() -> void:
 	_touch(true, START)
 	_touch(false, START)
 	_eq("toque: atira", b2.player["shoot_t"] > 0.0, true)
+
+	await _test_menus()
 
 	print("\n%d verificações, %d falhas" % [checks, failures])
 	quit(1 if failures > 0 else 0)

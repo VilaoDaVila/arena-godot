@@ -9,6 +9,7 @@ const SWIPE_MIN := 22.0
 var state := "title"  # "title" | "play" | "dead" | "win" | "done"
 var campaign: Campaign = _load_or_new()
 var paused := false
+var _revive_before := false  # se a Brasa já estava usada quando a luta começou
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
 var sfx: Sfx
@@ -25,6 +26,7 @@ func _ready() -> void:
 	menu.pause_requested.connect(func(): _set_paused(true))
 	menu.resume_requested.connect(func(): _set_paused(false))
 	menu.points_button.pressed.connect(func(): menu.open_rewards(campaign.progression))
+	menu.title_requested.connect(_back_to_title)
 	menu.start_requested.connect(func():
 		if state == "title":
 			_menu_start())
@@ -45,6 +47,19 @@ func _new_game() -> void:
 	SaveGame.erase()
 	campaign = Campaign.new()
 	_save()
+	_new_battle()
+	state = "title"
+	end_t = 0.0
+
+## MENU INICIAL na pausa (22/12/2026): larga a luta sem contar derrota. Vida, frasco e Brasa voltam ao que eram
+## no começo dela (a campanha só muda ao vencer ou morrer), igual a fechar e abrir o jogo.
+func _back_to_title() -> void:
+	if state != "play":
+		return
+	_set_paused(false)
+	campaign.revive_used = _revive_before
+	hitstop = 0.0
+	_ptr.clear()
 	_new_battle()
 	state = "title"
 	end_t = 0.0
@@ -74,6 +89,7 @@ func _new_battle() -> void:
 	# 14/12/2026: a vida e o frasco passam de um estágio pro outro (Campaign.battle_setup); a fogueira enche.
 	var prog := campaign.progression
 	var setup := campaign.battle_setup()
+	_revive_before = campaign.revive_used
 	view.battle = Battle.new(enemy, prog.stats(), null, prog.mods(), campaign.can_revive(),
 		float(setup["start_hp"]), int(setup["potions"]))
 	view.enemy_name = _enemy_label(enemy)
@@ -305,6 +321,11 @@ func _input(event: InputEvent) -> void:
 
 func _on_key(event: InputEventKey) -> void:
 	var k := event.keycode
+	if menu.is_owned_open():
+		if k == KEY_ESCAPE and not event.echo:
+			menu.close_owned()
+			get_viewport().set_input_as_handled()
+		return
 	if menu.is_points_open():
 		if k == KEY_ESCAPE and not event.echo:
 			menu.close_points()

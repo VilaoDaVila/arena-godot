@@ -92,7 +92,7 @@
    },
    "weapon": 0,
    "result": {
-    "hp": 590,
+    "hp": 680,
     "stamina": 500,
     "damage": 35,
     "aps": 0.7,
@@ -150,7 +150,7 @@
    },
    "weapon": 2,
    "result": {
-    "hp": 545,
+    "hp": 590,
     "stamina": 526,
     "damage": 52.76775,
     "aps": 0.7,
@@ -432,7 +432,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 430,
+    "player_hp": 410,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -555,7 +555,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 430,
+    "player_hp": 410,
     "stamina": 493.75,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -589,7 +589,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 370,
+    "player_hp": 335,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -623,7 +623,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 430,
+    "player_hp": 410,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -744,7 +744,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 230,
+    "player_hp": 210,
     "stamina": 500,
     "potions": 1,
     "angle": 1.5707963267948966,
@@ -878,8 +878,6 @@
      "playerHit",
      "telegraph",
      "playerHit",
-     "telegraph",
-     "playerHit",
      "dead"
     ]
    }
@@ -919,7 +917,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 409,
+    "player_hp": 383,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1202,7 +1200,7 @@
    "can_revive": true,
    "expected": {
     "state": "play",
-    "player_hp": 80,
+    "player_hp": 60,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1214,6 +1212,159 @@
      "playerHit",
      "revive",
      "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "card_shield_2",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.4
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.4
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.4
+    }
+   ],
+   "cards": [
+    "escudo_cinzas",
+    "escudo_cinzas"
+   ],
+   "can_revive": false,
+   "expected": {
+    "state": "play",
+    "player_hp": 410,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "shieldBlock",
+     "shieldBlock",
+     "playerHit"
+    ]
+   }
+  },
+  {
+   "name": "card_revive_2",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "set",
+     "key": "player.hp",
+     "value": 20
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0,
+     "width": 0.3
+    },
+    {
+     "op": "run",
+     "secs": 1.4
+    }
+   ],
+   "cards": [
+    "brasa_eterna",
+    "brasa_eterna"
+   ],
+   "can_revive": true,
+   "expected": {
+    "state": "play",
+    "player_hp": 300,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 1500,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "playerHit",
+     "revive"
+    ]
+   }
+  },
+  {
+   "name": "card_storm_3",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "calm"
+    },
+    {
+     "op": "spawn",
+     "kind": "beam",
+     "rel_angle": 0.3,
+     "width": 0.5
+    },
+    {
+     "op": "run",
+     "secs": 0.55
+    },
+    {
+     "op": "roll",
+     "dir": 1
+    },
+    {
+     "op": "run",
+     "secs": 0.8
+    }
+   ],
+   "cards": [
+    "olho_tempestade",
+    "olho_tempestade",
+    "olho_tempestade"
+   ],
+   "can_revive": false,
+   "expected": {
+    "state": "play",
+    "player_hp": 500,
+    "stamina": 500,
+    "potions": 2,
+    "angle": 2.2707963267948967,
+    "z": 0,
+    "enemy_hp": 1360,
+    "fury": false,
+    "enemy_mode": "idle",
+    "events": [
+     "perfect",
+     "shot",
+     "enemyHit"
     ]
    }
   },
@@ -1245,7 +1396,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 98170,
+    "player_hp": 97675,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1389,8 +1540,8 @@
      ],
      [
       "escudo_cinzas",
-      "flecha_dupla",
-      "arco_pesado"
+      "carrasco",
+      "maos_febris"
      ],
      [
       "pocao_encorpada",
@@ -1445,7 +1596,7 @@
      [
       "pocao_encorpada",
       "misericordia",
-      "corpo_forte"
+      "pulmao_ferro"
      ]
     ]
    },
@@ -1516,13 +1667,75 @@
      ],
      [
       "fonte_viva",
-      "olho_falcao",
+      "brasa_eterna",
       "ponta_serrilhada"
      ],
      [
       "sanguessuga",
       "corpo_forte",
       "sangue_poder"
+     ]
+    ]
+   },
+   {
+    "owned": [
+     "carrasco",
+     "carrasco",
+     "carrasco",
+     "treino",
+     "treino"
+    ],
+    "grades": [
+     "A"
+    ],
+    "seed": 9,
+    "offers": [
+     [
+      "pulmao_ferro",
+      "pe_leve",
+      "maos_febris"
+     ],
+     [
+      "pulmao_ferro",
+      "pe_leve",
+      "arco_pesado"
+     ],
+     [
+      "olho_rapido",
+      "escudo_cinzas",
+      "sede_seca"
+     ]
+    ]
+   },
+   {
+    "owned": [
+     "sangue_poder",
+     "sangue_poder",
+     "escudo_cinzas",
+     "ponta_afiada",
+     "ponta_afiada",
+     "ponta_afiada"
+    ],
+    "grades": [
+     "S",
+     "B"
+    ],
+    "seed": 10,
+    "offers": [
+     [
+      "olho_atento",
+      "olho_rapido",
+      "fonte_viva"
+     ],
+     [
+      "olho_tempestade",
+      "corpo_forte",
+      "sede_seca"
+     ],
+     [
+      "sanguessuga",
+      "contra_ataque",
+      "corpo_forte"
      ]
     ]
    }
@@ -1762,6 +1975,186 @@
      "aps": 1.267,
      "crit": 23,
      "critMult": 3
+    }
+   },
+   {
+    "cards": [
+     "sangue_poder",
+     "sangue_poder"
+    ],
+    "points": {},
+    "result": {
+     "hp": 375,
+     "stamina": 500,
+     "damage": 52.5,
+     "aps": 0.7,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "sangue_poder",
+     "sangue_poder"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 375,
+     "stamina": 500,
+     "damage": 56.175000000000004,
+     "aps": 1.267,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "arco_pesado",
+     "arco_pesado",
+     "arco_pesado"
+    ],
+    "points": {},
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 70,
+     "aps": 0.48999999999999994,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "arco_pesado",
+     "arco_pesado",
+     "arco_pesado"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 74.9,
+     "aps": 0.8868999999999999,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "maos_febris",
+     "ponta_afiada",
+     "maos_febris"
+    ],
+    "points": {},
+    "result": {
+     "hp": 425,
+     "stamina": 500,
+     "damage": 39.2,
+     "aps": 1.015,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "maos_febris",
+     "ponta_afiada",
+     "maos_febris"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 425,
+     "stamina": 500,
+     "damage": 41.94400000000001,
+     "aps": 1.8371499999999998,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "couro_grosso",
+     "couro_grosso",
+     "couro_grosso",
+     "couro_grosso"
+    ],
+    "points": {},
+    "result": {
+     "hp": 680,
+     "stamina": 500,
+     "damage": 35,
+     "aps": 0.7,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "couro_grosso",
+     "couro_grosso",
+     "couro_grosso",
+     "couro_grosso"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 680,
+     "stamina": 500,
+     "damage": 37.45,
+     "aps": 1.267,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "olho_falcao",
+     "olho_falcao",
+     "olho_falcao"
+    ],
+    "points": {},
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 35,
+     "aps": 0.7,
+     "crit": 40,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "olho_falcao",
+     "olho_falcao",
+     "olho_falcao"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 37.45,
+     "aps": 1.267,
+     "crit": 58,
+     "critMult": 2
     }
    }
   ],

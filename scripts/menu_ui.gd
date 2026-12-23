@@ -8,6 +8,7 @@ signal pause_requested
 signal resume_requested
 signal points_closed
 signal start_requested
+signal title_requested  # MENU INICIAL na pausa (a luta atual é abandonada)
 signal progress_changed  # pontos distribuídos ou carta escolhida: hora de salvar
 signal new_game_requested
 
@@ -110,6 +111,12 @@ var _cards_panel: Control
 var _cards_box: VBoxContainer
 var _cards_sub: Label
 var _owned: Label
+var _owned_panel: Control  # leitura das cartas que o jogador tem (22/12/2026)
+var _owned_scroll: ScrollContainer
+var _owned_box: VBoxContainer
+var _owned_sub: Label
+var _pause_cards: Button
+var _points_cards: Button
 var _rows := {}
 var _summary: Label
 var _header: Label
@@ -159,6 +166,7 @@ func _ready() -> void:
 	_build_pause_panel()
 	_build_points_panel()
 	_build_cards_panel()
+	_build_owned_panel()
 	hide_all()
 
 ## No menu inicial os botões ficam empilhados abaixo do LUTAR; nas telas de resultado o ATRIBUTOS desce.
@@ -180,17 +188,21 @@ func hide_all() -> void:
 	_pause_panel.visible = false
 	_points_panel.visible = false
 	_cards_panel.visible = false
+	_owned_panel.visible = false
 
-## Tela de atributos ou de escolha de carta aberta.
+## Tela de atributos, de escolha de carta ou de leitura das cartas aberta.
 func is_points_open() -> bool:
-	return _points_panel.visible or _cards_panel.visible
+	return _points_panel.visible or _cards_panel.visible or _owned_panel.visible
+
+func is_owned_open() -> bool:
+	return _owned_panel.visible
 
 func is_pause_open() -> bool:
 	return _pause_panel.visible
 
 ## Verdadeiro se a posição cai num botão/painel visível (a cena não deve tratar esse toque como gesto).
 func blocks(pos: Vector2) -> bool:
-	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible:
+	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible or _owned_panel.visible:
 		return true
 	for b in [pause_button, points_button, start_button, help_button, new_game_button]:
 		if b.visible and Rect2(b.position, b.size).grow(6).has_point(pos):
@@ -202,6 +214,7 @@ func show_pause(on: bool) -> void:
 	if on and _prog != null:
 		var m := _prog.average_mastery()
 		_pause_mastery.text = "Maestria média: %s (%s)" % [mastery_letter(m), _num(snappedf(m, 0.01))]
+		_pause_cards.text = _cards_label(_prog)
 
 func set_points_badge(prog: Progression) -> void:
 	var n := prog.unspent_points + prog.pending_cards
@@ -275,14 +288,14 @@ func _build_pause_panel() -> void:
 	_pause_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_pause_panel)
 	var frame := FramePanel.new()
-	frame.position = Vector2(60, 180)
-	frame.size = Vector2(240, 262)
+	frame.position = Vector2(60, 125)
+	frame.size = Vector2(240, 390)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_panel.add_child(frame)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 200)
-	box.size = Vector2(200, 222)
-	box.add_theme_constant_override("separation", 14)
+	box.position = Vector2(80, 142)
+	box.size = Vector2(200, 356)
+	box.add_theme_constant_override("separation", 12)
 	_pause_panel.add_child(box)
 	var t := _label("PAUSA", 30, COL_GOLD, "title")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -298,6 +311,18 @@ func _build_pause_panel() -> void:
 	attrs.custom_minimum_size = Vector2(200, 46)
 	attrs.pressed.connect(func(): open_points(_prog, false))
 	box.add_child(attrs)
+	_pause_cards = _button("CARTAS", 17)
+	_pause_cards.custom_minimum_size = Vector2(200, 46)
+	_pause_cards.pressed.connect(func(): open_owned(_prog))
+	box.add_child(_pause_cards)
+	var home := _button("MENU INICIAL", 17)
+	home.custom_minimum_size = Vector2(200, 46)
+	home.pressed.connect(func(): title_requested.emit())
+	box.add_child(home)
+	var warn := _label("Ao sair para o menu, esta luta recomeça do início.", 12, COL_DIM)
+	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(warn)
 
 ## Guarda a progressão usada pelo botão "Atributos" do pause.
 func set_progression(prog: Progression) -> void:
@@ -360,6 +385,12 @@ func _build_points_panel() -> void:
 		row.add_child(plus)
 		box.add_child(row)
 		_rows[key] = {"name": name_l, "desc": desc_l, "minus": minus, "plus": plus}
+
+	_points_cards = _button("CARTAS", 15)
+	_points_cards.custom_minimum_size = Vector2(180, 40)
+	_points_cards.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_points_cards.pressed.connect(func(): open_owned(_prog))
+	box.add_child(_points_cards)
 
 	_owned = _label("", 12, COL_TEXT)
 	_owned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -461,9 +492,10 @@ func _refresh() -> void:
 		r["plus"].disabled = avail <= 0
 		r["minus"].disabled = _draft[k] <= 0
 
-	_owned.text = _owned_text(p)
+	_points_cards.text = _cards_label(p)
+	_owned.visible = p.pending_cards > 0
 	if p.pending_cards > 0:
-		_owned.text += "\nCarta para escolher: toque em VOLTAR e em ATRIBUTOS."
+		_owned.text = "Carta para escolher: toque em VOLTAR e em ATRIBUTOS."
 
 	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] + _draft["cri"] > 0
 	_confirm.visible = _editable
@@ -475,21 +507,98 @@ func _refresh() -> void:
 	else:
 		_note.text = ""
 
-## "Cartas: Ponta Afiada x2 · Carrasco" (ou vazio).
-func _owned_text(p: Progression) -> String:
-	if p.cards.is_empty():
-		return ""
-	var count := {}
-	var order: Array = []
+# ---------- cartas que o jogador tem (só leitura, 22/12/2026) ----------
+## Ids diferentes, na ordem em que foram escolhidas.
+func _owned_ids(p: Progression) -> Array:
+	var ids: Array = []
 	for id in p.cards:
-		if not count.has(id):
-			order.append(id)
-		count[id] = count.get(id, 0) + 1
-	var names: Array = []
-	for id in order:
-		var nm: String = CartasConfig.by_id(id)["name"]
-		names.append(nm + (" x%d" % count[id] if count[id] > 1 else ""))
-	return "Cartas: " + "  ·  ".join(names)
+		if not ids.has(id):
+			ids.append(id)
+	return ids
+
+func _cards_label(p: Progression) -> String:
+	var n := _owned_ids(p).size()
+	return "CARTAS (%d)" % n if n > 0 else "CARTAS"
+
+func _build_owned_panel() -> void:
+	_owned_panel = ColorRect.new()
+	(_owned_panel as ColorRect).color = Color(COL_PANEL, 1.0)
+	_owned_panel.size = Vector2(W, H)
+	_owned_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_owned_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(8, 10)
+	frame.size = Vector2(W - 16, H - 20)
+	frame.fill = Color(UIStyle.STONE, 0.6)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_owned_panel.add_child(frame)
+	var title := _label("SUAS CARTAS", 24, COL_GOLD, "title")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.position = Vector2(20, 22)
+	title.size = Vector2(W - 40, 34)
+	_owned_panel.add_child(title)
+	_owned_sub = _label("", 13, COL_DIM)
+	_owned_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_owned_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_owned_sub.position = Vector2(24, 58)
+	_owned_sub.size = Vector2(W - 48, 36)
+	_owned_panel.add_child(_owned_sub)
+	_owned_scroll = ScrollContainer.new()
+	_owned_scroll.position = Vector2(20, 100)
+	_owned_scroll.size = Vector2(W - 40, 456)
+	_owned_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_owned_scroll.scroll_deadzone = 6
+	_owned_panel.add_child(_owned_scroll)
+	_owned_box = VBoxContainer.new()
+	_owned_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_owned_box.mouse_filter = Control.MOUSE_FILTER_PASS  # deixa o arrastar chegar à lista
+	_owned_box.add_theme_constant_override("separation", 8)
+	_owned_scroll.add_child(_owned_box)
+	var back := _button("VOLTAR", 15)
+	back.position = Vector2((W - 140) / 2.0, 568)
+	back.size = Vector2(140, 44)
+	back.pressed.connect(close_owned)
+	_owned_panel.add_child(back)
+
+## Abre por cima da pausa ou dos atributos; VOLTAR só fecha, e a tela de baixo continua como estava.
+func open_owned(prog: Progression) -> void:
+	for c in _owned_box.get_children():
+		_owned_box.remove_child(c)
+		c.queue_free()
+	var ids := _owned_ids(prog)
+	_owned_sub.text = "Você ainda não tem cartas. Elas aparecem depois dos estágios 1 e 4 de cada nível." if ids.is_empty() \
+		else "Se uma carta aparecer de novo na escolha, ela melhora até o nível III."
+	for id in ids:
+		_owned_box.add_child(_owned_card(CartasConfig.by_id(id), CartasConfig.level_of(id, prog.cards)))
+	_owned_scroll.scroll_vertical = 0
+	_owned_panel.visible = true
+
+func close_owned() -> void:
+	_owned_panel.visible = false
+
+func _owned_card(card: Dictionary, level: int) -> Control:
+	var col: Color = RARITY_COLORS[card["rarity"]]
+	var pact: bool = card["rarity"] == "pact"
+	var b := PanelContainer.new()
+	var st := UIStyle._box(Color("#241216", 0.98) if pact else Color(UIStyle.STONE_HI, 0.97), col, 2)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	b.add_theme_stylebox_override("panel", st)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 1)
+	b.add_child(v)
+	var tag := _label("%s  ·  nível %d de %d" % [_card_tag(card), level, CartasConfig.COPIES_PER_CARD], 11, col, "head")
+	var nm := _label(CartasConfig.name_at(card, level), 17, COL_TEXT, "title")
+	var tx := _label(CartasConfig.text_at(card, level), 14, COL_TEXT)
+	for l in [tag, nm, tx]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	return b
 
 # ---------- escolha de carta ----------
 const RARITY_COLORS := {"common": Color("#9a9180"), "rare": Color("#7fa8d6"), "special": Color("#e2c983"), "pact": Color("#d2412b")}
@@ -556,11 +665,18 @@ func _refresh_cards() -> void:
 	for id in shown:
 		_cards_box.add_child(_card_button(CartasConfig.by_id(id)))
 
+## "ATAQUE  ·  COMUM" (ou só um, quando os dois são iguais).
+func _card_tag(card: Dictionary) -> String:
+	var cat: String = CartasConfig.CATEGORY_NAMES[card["category"]].to_upper()
+	var rar: String = CartasConfig.RARITY_NAMES[card["rarity"]].to_upper()
+	return cat if cat == rar else "%s  ·  %s" % [cat, rar]
+
 func _card_button(card: Dictionary) -> Button:
+	var have := CartasConfig.level_of(card["id"], _prog.cards)  # > 0: esta cópia é uma melhoria
 	var col: Color = RARITY_COLORS[card["rarity"]]
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(W - 40, 118)
+	b.custom_minimum_size = Vector2(W - 40, 118 if have == 0 else 136)
 	b.add_theme_stylebox_override("normal", UIStyle._box(Color(UIStyle.STONE_HI, 0.97), col, 2))
 	b.add_theme_stylebox_override("hover", UIStyle._box(Color("#2e2530"), col.lightened(0.3), 2))
 	b.add_theme_stylebox_override("pressed", UIStyle._box(Color("#3a2a1e"), UIStyle.GOLD, 3))
@@ -569,11 +685,13 @@ func _card_button(card: Dictionary) -> Button:
 	v.size = Vector2(W - 68, 98)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
-	var cat: String = CartasConfig.CATEGORY_NAMES[card["category"]].to_upper()
-	var rar: String = CartasConfig.RARITY_NAMES[card["rarity"]].to_upper()
-	var tag := _label(cat if cat == rar else "%s  ·  %s" % [cat, rar], 11, col, "head")
-	var nm := _label(card["name"], 19, COL_TEXT, "title")
+	var tag := _label(_card_tag(card), 11, col, "head")
+	var nm := _label(CartasConfig.name_at(card, have + 1), 19 if have == 0 else 17, COL_TEXT, "title")
 	var tx := _label(card["text"], 14, COL_TEXT)
+	if have > 0:
+		tag.text = "MELHORIA  ·  " + _card_tag(card)
+		tx.text = "Antes: %s\nAgora: %s" % [CartasConfig.text_at(card, have), CartasConfig.text_at(card, have + 1)]
+		tx.add_theme_font_size_override("font_size", 13)
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tx.custom_minimum_size = Vector2(W - 68, 0)
 	for l in [tag, nm, tx]:

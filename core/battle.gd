@@ -455,7 +455,7 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 		if mods["counter_bonus"] > 0.0:
 			p["counter"] = true
 		if mods["perfect_shot"] > 0.0:
-			arrows.append({"t": 0.0, "angle": p["angle"], "done": false, "mult": 1.0, "extra": true})
+			arrows.append({"t": 0.0, "angle": p["angle"], "done": false, "mult": 1.0 + mods["perfect_shot_bonus"] / 100.0, "extra": true})
 			events.append({"type": "shot", "extra": true})
 		return
 	if jumpable and p["z"] > GameConfig.JUMP_CLEAR:
@@ -494,7 +494,7 @@ func _damage_player(h: Dictionary) -> void:
 	if p["hp"] <= 0.0 and can_revive:  # Brasa que Não Apaga
 		can_revive = false
 		revived = true
-		p["hp"] = p["max_hp"] * CartasConfig.REVIVE_PERCENT / 100.0
+		p["hp"] = p["max_hp"] * (CartasConfig.REVIVE_PERCENT + mods["revive_percent_add"]) / 100.0
 		events.append({"type": "revive"})
 		return
 	if p["hp"] <= 0.0:

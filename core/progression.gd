@@ -11,7 +11,7 @@ var points := {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
 var weapon_bonuses: int = 0  # não é mais ganho (a escolha especial saiu)
 var unspent_points: int = 0
 var defeated: Array = []
-var cards: Array = []  # ids das cartas escolhidas (comuns podem repetir)
+var cards: Array = []  # ids das cartas escolhidas (repetida = nível II / III)
 var pending_cards: int = 0  # escolhas de carta ainda não feitas
 var card_offer: Array = []  # cartas sorteadas da escolha atual (vazio = ainda não sorteou)
 var grades := {}  # última nota de cada estágio (id do inimigo -> nota); a média é a maestria média
