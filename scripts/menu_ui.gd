@@ -111,6 +111,10 @@ var _cards_panel: Control
 var _cards_box: VBoxContainer
 var _cards_sub: Label
 var _cards_title: Label
+## Segundos sem aceitar toque quando aparecem cartas (23/12/2026, pedido do usuário: ele escolhia sem querer).
+const CARDS_LOCK := 2.0
+var _cards_shield: Control  # por cima das cartas enquanto a trava dura; invisível, só segura o toque
+var _cards_lock := 0.0
 var _swap_for := ""  # mão cheia: carta nova escolhida, falta dizer qual sai
 var _owned: Label
 var _owned_panel: Control  # leitura das cartas que o jogador tem (22/12/2026)
@@ -240,6 +244,9 @@ func _on_new_game() -> void:
 	new_game_button.text = "TOQUE DE NOVO PARA APAGAR"
 
 func _process(delta: float) -> void:
+	if _cards_lock > 0.0:
+		_cards_lock -= minf(delta, 0.1)  # uma engasgada não encurta a trava
+		_cards_shield.visible = _cards_lock > 0.0
 	if _new_game_armed > 0.0:
 		_new_game_armed -= delta
 		if _new_game_armed <= 0.0 or not new_game_button.visible:
@@ -273,7 +280,7 @@ func _build_help_panel() -> void:
 		var desc_l := _label(r[1], 14, COL_TEXT)
 		box.add_child(name_l)
 		box.add_child(desc_l)
-	var tip := _label("Tire 30% da vida em 2 s para atordoar o inimigo. Rolar no último instante devolve estamina.", 13, COL_DIM)
+	var tip := _label("Tire 30% da vida em 2 s (chefe: 10%) para atordoar. Rolar no último instante devolve estamina.", 13, COL_DIM)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tip)
@@ -632,6 +639,15 @@ func _build_cards_panel() -> void:
 	var hint := _label("As cartas ficam com você, mesmo ao morrer.", 12, COL_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
+	_cards_shield = Control.new()
+	_cards_shield.size = Vector2(W, H)
+	_cards_shield.mouse_filter = Control.MOUSE_FILTER_STOP
+	_cards_shield.visible = false
+	_cards_panel.add_child(_cards_shield)
+
+func _lock_cards() -> void:
+	_cards_lock = CARDS_LOCK
+	_cards_shield.visible = true
 
 ## Letra da maestria média (arredonda a média: 1,5 = A).
 static func mastery_letter(m: float) -> String:
@@ -643,6 +659,7 @@ func open_cards(prog: Progression) -> void:
 	_points_panel.visible = false
 	_cards_panel.visible = true
 	_swap_for = ""
+	_lock_cards()
 	_refresh_cards()
 
 func _refresh_cards() -> void:
@@ -793,6 +810,7 @@ func _pact_symbol(id: String) -> int:
 func _pick(id: String, out_id: String = "") -> void:
 	if out_id == "" and _prog.hand_full() and not _prog.cards.has(id):
 		_swap_for = id
+		_lock_cards()
 		_refresh_cards()
 		return
 	if _prog.pick_card(id, out_id):
@@ -802,6 +820,7 @@ func _after_pick() -> void:
 	_swap_for = ""
 	progress_changed.emit()
 	if _prog.pending_cards > 0:
+		_lock_cards()
 		_refresh_cards()
 		return
 	_close_cards()

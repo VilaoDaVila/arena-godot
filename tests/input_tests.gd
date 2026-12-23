@@ -186,6 +186,54 @@ func _test_saved_fight() -> void:
 		main._process(1.0 / 60.0)
 	_eq("morte limpa a luta salva", [main.state, main.campaign.index, main.campaign.fight.is_empty(), SaveGame.load_campaign(main.save_path).fight.is_empty()], ["dead", 0, true, true])
 
+## 23/12/2026: a tela de cartas não aceita toque por MenuUI.CARDS_LOCK s, também na próxima oferta e na tela de troca.
+func _tap_card(menu: MenuUI, i: int) -> void:
+	await process_frame
+	await process_frame
+	var kids := menu._cards_box.get_children().filter(func(c): return not c.is_queued_for_deletion())
+	var pos: Vector2 = kids[i].get_global_rect().get_center()
+	_touch(true, pos)
+	_touch(false, pos)
+	await process_frame
+
+func _wait_lock(menu: MenuUI) -> void:
+	while menu._cards_lock > 0.0:
+		await process_frame
+
+func _test_cards_lock() -> void:
+	var menu: MenuUI = main.menu
+	var p := Progression.new()
+	p.pending_cards = 2
+	menu.hide_all()
+	menu.open_cards(p)
+	_eq("cartas: a trava dura 2 s", menu._cards_lock, 2.0)
+	await _tap_card(menu, 0)
+	_eq("cartas: toque na trava não escolhe", [p.cards.size(), p.pending_cards], [0, 2])
+	await _wait_lock(menu)
+	await _tap_card(menu, 0)
+	_eq("cartas: depois da trava escolhe", [p.cards.size(), p.pending_cards], [1, 1])
+	await _tap_card(menu, 0)
+	_eq("cartas: a próxima oferta trava de novo", p.pending_cards, 1)
+
+	p = Progression.new()
+	p.cards = ["ponta_afiada", "carrasco", "treino", "corpo_forte", "fonte_viva", "sangue_poder"]
+	p.pending_cards = 1
+	menu.open_cards(p)
+	await _tap_card(menu, 3)
+	_eq("cartas: FICAR COM AS MINHAS também trava", p.pending_cards, 1)
+	await _wait_lock(menu)
+	var nova := ""
+	for id in p.card_offer:
+		if not p.cards.has(id):
+			nova = id
+	menu._pick(nova)
+	await _tap_card(menu, 0)
+	_eq("troca: toque na trava não troca", [p.cards.size(), p.cards.has(nova), p.pending_cards], [6, false, 1])
+	await _wait_lock(menu)
+	await _tap_card(menu, 0)
+	_eq("troca: depois da trava troca", [p.cards.has(nova), p.pending_cards], [true, 0])
+	menu.hide_all()
+
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.save_path = "user://teste_input.json"
@@ -240,6 +288,7 @@ func _run() -> void:
 	_eq("toque: atira", b2.player["shoot_t"] > 0.0, true)
 
 	await _test_menus()
+	await _test_cards_lock()
 	_test_saved_fight()
 	SaveGame.erase(main.save_path)
 
