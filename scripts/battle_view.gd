@@ -587,6 +587,13 @@ func _ghost_step(g: Array, v: float, dt: float) -> void:
 	if g[2] <= 0.0:
 		g[0] = maxf(v, g[0] - dt * 0.6)
 
+## Frascos do HUD: um por poção que cabe com as cartas (23/12/2026: antes eram sempre 2); as bebidas ficam vazios.
+func flasks() -> Array:
+	var out: Array = []
+	for i in range(maxi(0, GameConfig.POTIONS_PER_BATTLE + int(battle.mods["potions_add"]))):
+		out.append({"x": 210.0 + i * 19.0, "full": i < battle.player["potions"]})
+	return out
+
 func _draw_hud() -> void:
 	var e: Dictionary = battle.enemy
 	var p: Dictionary = battle.player
@@ -615,8 +622,8 @@ func _draw_hud() -> void:
 		var ready := 1.0 - clampf(p["shoot_cd"] * aps, 0.0, 1.0)
 		draw_rect(Rect2(30, top + 23, 60, 2), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(30, top + 23, 60.0 * ready, 2), UIStyle.GOLD if ready >= 1.0 else Color("#7d6f48"))
-	for i in range(GameConfig.POTIONS_PER_BATTLE):
-		UIStyle.flask(self, 210.0 + i * 19.0, top - 4.0, i < p["potions"])
+	for f in flasks():
+		UIStyle.flask(self, f["x"], top - 4.0, f["full"])
 	# campanha: discreto, no rodapé
 	if campaign_line != "":
 		UIStyle.text(self, campaign_line, CX, H - 12, 11, Color(UIStyle.ASH, 0.75), 0, "body", 3)
