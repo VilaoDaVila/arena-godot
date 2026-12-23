@@ -286,10 +286,11 @@ func _input(event: InputEvent) -> void:
 		if not _ptr.has(event.index):
 			return
 		var p2: Dictionary = _ptr[event.index]
+		if p2["used"]:
+			return  # 22/12/2026: um deslizar = uma ação; só volta a valer quando o dedo sai da tela
 		var d: Vector2 = event.position - p2["pos"]
 		if maxf(absf(d.x), absf(d.y)) < SWIPE_MIN:
 			return
-		p2["pos"] = event.position
 		p2["used"] = true
 		if state != "play" or paused:
 			return
