@@ -78,9 +78,11 @@ func _test_menus() -> void:
 	main.campaign = c
 	var menu: MenuUI = main.menu
 	var b := _new_fight()
-	var hp0: float = b.player["hp"]
 	b.player["hp"] = 10.0
 	b.player["potions"] = 0
+	b.player["potions_used"] = 1
+	b.player["hits_taken"] = 3
+	b.enemy["hp"] = 90.0
 	c.use_revive()  # a Brasa foi gasta nesta luta
 	main.hitstop = 0.5
 	main._set_paused(true)
@@ -88,12 +90,13 @@ func _test_menus() -> void:
 	_eq("pausa aberta", [main.paused, menu.is_pause_open()], [true, true])
 	menu.title_requested.emit()
 	_eq("menu: título, sem pausa", [main.state, main.paused, menu.is_pause_open(), main.hitstop], ["title", false, false, 0.0])
-	_eq("menu: campanha igual", [c.index, c.hp, c.potion_cd, c.revive_used], [1, 321.0, [2, 0], false])
+	_eq("menu: campanha igual", [c.index, c.hp, c.potion_cd, c.revive_used], [1, 321.0, [2, 0], true])
 	main._update_menu()
 	_eq("menu: botões do título", [menu.start_button.visible, menu.pause_button.visible], [true, false])
 	menu.start_requested.emit()
 	var b2: Battle = main.view.battle
-	_eq("lutar de novo", [main.state, b2 != b, b2.player["hp"], b2.player["potions"], b2.can_revive], ["play", true, hp0, 1, true])
+	_eq("continua de onde parou", [main.state, b2 != b, b2.player["hp"], b2.player["potions"], b2.enemy["hp"], b2.enemy["fury"]], ["play", true, 10.0, 0, 90.0, true])
+	_eq("continua: nota e Brasa não zeram", [b2.player["potions_used"], b2.player["hits_taken"], b2.can_revive], [1, 3, false])
 
 	# CARTAS pela pausa
 	main._set_paused(true)
@@ -125,8 +128,53 @@ func _test_menus() -> void:
 	_eq("sem cartas", [menu._owned_box.get_child_count(), menu._owned_sub.text.begins_with("Você ainda não")], [0, true])
 	menu.close_owned()
 
+## A luta fica no save sozinha e some quando acaba.
+func _test_saved_fight() -> void:
+	main.campaign = Campaign.new()
+	var b := _new_fight()
+	_eq("luta nova: sem luta salva", main.campaign.fight.is_empty(), true)
+	b.enemy["timer"] = 1e9
+	var full: float = b.player["hp"]
+	b.spawn_hazard({"kind": "beam", "track": true, "width": 0.3})
+	for i in range(90):  # leva o golpe sem pausar nem sair
+		main._process(1.0 / 60.0)
+	_eq("levou dano", b.player["hp"] < full, true)
+	var saved := SaveGame.load_campaign(main.save_path)
+	_eq("golpe gravado no disco", [saved.fight.get("hp"), saved.fight.get("hits_taken")], [b.player["hp"], 1.0])
+	# app fechado: abre de novo pelo arquivo
+	b.enemy["hp"] = 77.0
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	main.campaign = SaveGame.load_campaign(main.save_path)
+	main._new_battle()
+	main._update_menu()
+	_eq("reabrir: vida dos dois", [main.view.battle.player["hp"], main.view.battle.enemy["hp"]], [b.player["hp"], 77.0])
+	main.state = "title"
+	main._update_menu()
+	_eq("título: CONTINUAR", main.menu.start_button.text, "CONTINUAR")
+	# vencer limpa a luta salva
+	b = main.view.battle
+	main.state = "play"
+	b.enemy["timer"] = 1e9
+	b.enemy["hp"] = 1.0
+	b.shoot()
+	for i in range(90):
+		main._process(1.0 / 60.0)
+	_eq("venceu", main.state, "win")
+	_eq("vitória limpa a luta salva", [main.campaign.fight.is_empty(), SaveGame.load_campaign(main.save_path).fight.is_empty()], [true, true])
+	# morrer também, e volta ao começo do nível
+	b = _new_fight()
+	_eq("próxima luta: inimigo cheio", b.enemy["hp"], b.enemy["max_hp"])
+	b.enemy["timer"] = 1e9
+	b.player["hp"] = 5.0
+	main._save_fight()
+	b.spawn_hazard({"kind": "beam", "track": true, "width": 0.3})
+	for i in range(90):
+		main._process(1.0 / 60.0)
+	_eq("morte limpa a luta salva", [main.state, main.campaign.index, main.campaign.fight.is_empty(), SaveGame.load_campaign(main.save_path).fight.is_empty()], ["dead", 0, true, true])
+
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.save_path = "user://teste_input.json"
 	root.add_child(main)
 	await process_frame
 	await process_frame
@@ -178,6 +226,8 @@ func _run() -> void:
 	_eq("toque: atira", b2.player["shoot_t"] > 0.0, true)
 
 	await _test_menus()
+	_test_saved_fight()
+	SaveGame.erase(main.save_path)
 
 	print("\n%d verificações, %d falhas" % [checks, failures])
 	quit(1 if failures > 0 else 0)

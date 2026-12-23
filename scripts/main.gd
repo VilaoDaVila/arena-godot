@@ -8,8 +8,9 @@ const SWIPE_MIN := 22.0
 
 var state := "title"  # "title" | "play" | "dead" | "win" | "done"
 var campaign: Campaign = _load_or_new()
+var save_path := SaveGame.PATH  # os testes trocam, para não mexer no save de quem roda
 var paused := false
-var _revive_before := false  # se a Brasa já estava usada quando a luta começou
+var _save_in := 0.0  # > 0: há dano novo na luta para gravar daqui a tantos segundos
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
 var sfx: Sfx
@@ -40,24 +41,37 @@ static func _load_or_new() -> Campaign:
 	return c if c != null else Campaign.new()
 
 func _save() -> void:
-	SaveGame.save(campaign)
+	SaveGame.save(campaign, save_path)
 
 ## Apaga o save e volta ao título com uma campanha nova.
 func _new_game() -> void:
-	SaveGame.erase()
+	SaveGame.erase(save_path)
 	campaign = Campaign.new()
 	_save()
 	_new_battle()
 	state = "title"
 	end_t = 0.0
 
-## MENU INICIAL na pausa (22/12/2026): larga a luta sem contar derrota. Vida, frasco e Brasa voltam ao que eram
-## no começo dela (a campanha só muda ao vencer ou morrer), igual a fechar e abrir o jogo.
+## Guarda a luta em andamento no save: ao voltar (menu ou jogo fechado) ela continua de onde parou.
+func _save_fight() -> void:
+	_save_in = 0.0
+	if state != "play" or view.battle.state != "play":
+		return
+	campaign.fight = view.battle.snapshot()
+	_save()
+
+## Celular: o app foi para segundo plano ou está fechando.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] \
+			and is_node_ready():
+		_save_fight()
+
+## MENU INICIAL na pausa (22/12/2026): a luta fica salva como está e LUTAR continua dela.
 func _back_to_title() -> void:
 	if state != "play":
 		return
+	_save_fight()
 	_set_paused(false)
-	campaign.revive_used = _revive_before
 	hitstop = 0.0
 	_ptr.clear()
 	_new_battle()
@@ -66,6 +80,8 @@ func _back_to_title() -> void:
 
 func _set_paused(on: bool) -> void:
 	paused = on and state == "play"
+	if paused:
+		_save_fight()
 	menu.show_pause(paused)
 
 ## Mostra os botões certos para o estado atual (pause só na luta; atributos fora dela).
@@ -77,6 +93,7 @@ func _update_menu() -> void:
 	var between := state == "title" or ((state == "win" or state == "dead") and end_t > 1.2)
 	menu.points_button.visible = between and not overlay
 	menu.set_title_mode(state == "title" and not overlay)
+	menu.start_button.text = "LUTAR" if campaign.fight.is_empty() else "CONTINUAR"
 	menu.new_game_button.visible = state == "title" and not overlay and (campaign.index > 0 or campaign.progression.level > 1)
 
 func _new_battle() -> void:
@@ -89,9 +106,10 @@ func _new_battle() -> void:
 	# 14/12/2026: a vida e o frasco passam de um estágio pro outro (Campaign.battle_setup); a fogueira enche.
 	var prog := campaign.progression
 	var setup := campaign.battle_setup()
-	_revive_before = campaign.revive_used
 	view.battle = Battle.new(enemy, prog.stats(), null, prog.mods(), campaign.can_revive(),
 		float(setup["start_hp"]), int(setup["potions"]))
+	if not campaign.fight.is_empty():
+		view.battle.restore(campaign.fight)
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
 	view.campaign_line = "%sEstágio %s · batalha %d de %d · nível %d" % [_ng_prefix(), ["I", "II", "III"][campaign.stage() - 1],
@@ -222,11 +240,16 @@ func _process(delta: float) -> void:
 	elif state == "play":
 		for e in b.update(dt):
 			_on_event(e)
+		if _save_in > 0.0:
+			_save_in -= dt
+			if _save_in <= 0.0:
+				_save_fight()
 		for h in b.hazards:  # tremor quando o feixe dispara
 			if h["kind"] == "beam" and h["age"] >= h["telegraph"] and not h.has("shook"):
 				h["shook"] = true
 				view.shake = maxf(view.shake, 0.15)
 		if b.state != "play":
+			_save_in = 0.0
 			_on_battle_end(b.state)
 			_set_paused(false)
 			end_t = 0.0
@@ -234,6 +257,11 @@ func _process(delta: float) -> void:
 	view.queue_redraw()
 
 func _on_event(e: Dictionary) -> void:
+	# grava logo o que o jogador perde ou gasta; o dano no inimigo, no máximo 1 vez por segundo
+	if e["type"] in ["playerHit", "shieldBlock", "revive"] or (e["type"] == "heal" and not e.get("lifesteal", false)):
+		_save_in = 0.001
+	elif e["type"] == "enemyHit" and _save_in <= 0.0:
+		_save_in = 1.0
 	match e["type"]:
 		"shot":
 			sfx.play("shoot")

@@ -9,6 +9,7 @@ var progression: Progression
 var revive_used := false  # Brasa que Não Apaga: uma vez por estágio (volta ao entrar ou recomeçar o estágio)
 var hp := -1.0  # vida que passa de um estágio pro outro (< 0 = cheia) (14/12/2026)
 var potion_cd: Array = []  # por poção do frasco: estágios que faltam para voltar (0 = pronta)
+var fight := {}  # luta em andamento (Battle.snapshot); vazio = a próxima luta começa do zero (22/12/2026)
 var cycle := 0  # 0 = primeira volta; 1 = NG+1; ... (20/12/2026)
 
 func _init(prog: Progression = null) -> void:
@@ -68,6 +69,7 @@ func start_new_game_plus() -> void:
 		push_error("A campanha ainda não terminou")
 		return
 	cycle += 1
+	fight = {}
 	index = 0
 	revive_used = false
 	_rest()
@@ -155,6 +157,7 @@ func win(grade: String = GameConfig.PLACEHOLDER_GRADE, hp_left: float = -1.0, po
 	if finished():
 		push_error("Campanha já terminou")
 		return {}
+	fight = {}
 	var id: String = order[index]
 	var pos := battle_in_stage()
 	var r := progression.award_victory(id, grade)
@@ -191,6 +194,7 @@ func lose() -> void:
 	if finished():
 		push_error("Campanha já terminou")
 		return
+	fight = {}
 	if GameConfig.RESTART_STAGE_ON_DEATH:
 		index = stage_start_index()
 	revive_used = false

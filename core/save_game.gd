@@ -4,14 +4,14 @@ extends RefCounted
 ## e grava/lê um JSON em user:// (no celular, a pasta de dados do app).
 ## Salva: estágio/batalha atual, XP, nível, pontos, cartas, escolha de carta pendente, a Brasa usada,
 ## a vida que passa de um estágio pro outro e o frasco (14/12/2026).
-## A luta em andamento não é salva: ao voltar, a batalha atual recomeça do início (HP cheio, como sempre).
+## 22/12/2026: a luta em andamento também é salva (Campaign.fight): vida do jogador e do inimigo, poções e nota.
 
 const PATH := "user://save.json"
 const VERSION := 2  # 14/12/2026: níveis até 30, Crítico, vida e frasco entre estágios (saves da versão 1 recomeçam)
 
 static func to_dict(c: Campaign) -> Dictionary:
 	return {"version": VERSION, "index": c.index, "revive_used": c.revive_used,
-		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "cycle": c.cycle, "progression": c.progression.snapshot()}
+		"hp": c.hp, "potion_cd": c.potion_cd.duplicate(), "cycle": c.cycle, "fight": c.fight.duplicate(), "progression": c.progression.snapshot()}
 
 ## Devolve null se o dicionário não for um save válido.
 static func from_dict(d: Dictionary) -> Campaign:
@@ -28,6 +28,9 @@ static func from_dict(d: Dictionary) -> Campaign:
 		return c
 	c.revive_used = bool(d.get("revive_used", false))
 	c.hp = float(d.get("hp", -1.0))
+	var fg: Variant = d.get("fight", {})  # saves sem o campo: a luta começa do zero
+	if fg is Dictionary:
+		c.fight = fg
 	var cd: Variant = d.get("potion_cd", [])
 	if cd is Array:
 		for x in cd:

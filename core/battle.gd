@@ -52,6 +52,24 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 		"steps": [], "combo_t": 0.0, "last_combo": -1, "fury": false,
 	}
 
+## Estado da luta para o save (22/12/2026): vida, poções, estamina e o que conta para a nota.
+## Posição, flechas e ataques em curso não entram: ao voltar, o inimigo começa um padrão novo.
+func snapshot() -> Dictionary:
+	var gulp := 1 if player["drink_t"] > 0.0 else 0  # gole interrompido pela saída: a poção volta
+	return {"enemy_hp": enemy["hp"], "hp": player["hp"], "stamina": player["stamina"],
+		"potions": player["potions"] + gulp, "potions_used": player["potions_used"] - gulp,
+		"hits_taken": player["hits_taken"], "perfects": player["perfects"], "shield": player["shield"], "revived": revived}
+
+## Continua uma luta salva por snapshot() (números de um JSON chegam como float).
+func restore(s: Dictionary) -> void:
+	enemy["hp"] = clampf(float(s.get("enemy_hp", enemy["max_hp"])), 1.0, enemy["max_hp"])
+	enemy["fury"] = enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0
+	player["hp"] = clampf(float(s.get("hp", player["hp"])), 1.0, player["max_hp"])
+	player["stamina"] = clampf(float(s.get("stamina", player["stamina"])), 0.0, player["max_stamina"])
+	for k in ["potions", "potions_used", "hits_taken", "perfects", "shield"]:
+		player[k] = maxi(0, int(s.get(k, player[k])))
+	revived = bool(s.get("revived", false))
+
 static func angle_distance(a: float, b: float) -> float:
 	var d := fmod(a - b, TAU)
 	if d > PI:

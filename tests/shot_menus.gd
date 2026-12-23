@@ -17,6 +17,7 @@ func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	main.save_path = "user://teste_capturas.json"
 	main.campaign = Campaign.new()  # não mostra nem altera o save de quem roda
 	var p: Progression = main.campaign.progression
 	p.level = 12
@@ -32,7 +33,12 @@ func _run() -> void:
 	main.menu._owned_scroll.scroll_vertical = 9999
 	await _shot("cartas-leitura-fim")
 	main.menu.close_owned()
-	main._set_paused(false)
+	main.view.battle.player["hp"] = 230.0
+	main.view.battle.enemy["hp"] = 120.0
+	main._back_to_title()
+	await _shot("menu-continuar")
+	main._menu_start()
+	await _shot("luta-continuada")
 	main.state = "title"
 	main.menu.open_points(p, true)
 	main.menu._change("vit", 1)
@@ -46,4 +52,5 @@ func _run() -> void:
 	p.card_offer = ["pe_leve", "arco_pesado", "carrasco"]
 	main.menu._refresh_cards()
 	await _shot("carta-melhoria-longa")
+	SaveGame.erase(main.save_path)
 	quit(0)

@@ -8,7 +8,7 @@ signal pause_requested
 signal resume_requested
 signal points_closed
 signal start_requested
-signal title_requested  # MENU INICIAL na pausa (a luta atual é abandonada)
+signal title_requested  # MENU INICIAL na pausa (a luta fica salva)
 signal progress_changed  # pontos distribuídos ou carta escolhida: hora de salvar
 signal new_game_requested
 
@@ -319,7 +319,7 @@ func _build_pause_panel() -> void:
 	home.custom_minimum_size = Vector2(200, 46)
 	home.pressed.connect(func(): title_requested.emit())
 	box.add_child(home)
-	var warn := _label("Ao sair para o menu, esta luta recomeça do início.", 12, COL_DIM)
+	var warn := _label("A luta fica salva e continua de onde parou.", 12, COL_DIM)
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(warn)

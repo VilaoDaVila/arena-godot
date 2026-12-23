@@ -399,11 +399,20 @@ func _init() -> void:
 	sp.grades = {"s1_mob1": "S", "s1_mob2": "A"}
 	sc.hp = 210.5
 	sc.potion_cd = [0, 2]
+	var fb := Battle.new(sc.current_enemy(), sp.stats(), SeededRng.new(3))
+	fb.player["hp"] = 200.0
+	fb.drink()  # gole pela metade: a poção não se perde
+	sc.fight = fb.snapshot()
+	_eq("luta salva: gole interrompido devolve a poção", [fb.player["potions"], sc.fight["potions"], sc.fight["potions_used"]], [1, 2, 0])
 	# passa por JSON de verdade (números viram float)
 	var parsed: Variant = JSON.parse_string(JSON.stringify(SaveGame.to_dict(sc)))
 	var lc: Campaign = SaveGame.from_dict(parsed)
 	_eq("save: carregou", lc != null, true)
 	_eq("save: índice", lc.index, 4)
+	var saved_fight := Battle.new(sc.current_enemy(), sp.stats(), SeededRng.new(3))
+	saved_fight.restore(lc.fight)
+	_eq("save: luta em andamento igual", saved_fight.snapshot(), sc.fight)
+	_eq("save: poções são int", typeof(saved_fight.player["potions"]), TYPE_INT)
 	_eq("save: brasa usada", lc.revive_used, true)
 	_eq("save: vida e frasco", [lc.hp, lc.potion_cd], [210.5, [0, 2]])
 	_eq("save: progressão igual", JSON.stringify(lc.progression.snapshot()), JSON.stringify(sp.snapshot()))
