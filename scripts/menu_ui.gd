@@ -110,6 +110,8 @@ var _draft := {"vit": 0, "vig": 0, "str": 0, "dex": 0, "cri": 0}
 var _cards_panel: Control
 var _cards_box: VBoxContainer
 var _cards_sub: Label
+var _cards_title: Label
+var _swap_for := ""  # mão cheia: carta nova escolhida, falta dizer qual sai
 var _owned: Label
 var _owned_panel: Control  # leitura das cartas que o jogador tem (22/12/2026)
 var _owned_scroll: ScrollContainer
@@ -271,7 +273,7 @@ func _build_help_panel() -> void:
 		var desc_l := _label(r[1], 14, COL_TEXT)
 		box.add_child(name_l)
 		box.add_child(desc_l)
-	var tip := _label("O inimigo cansado leva mais dano. Rolar no último instante devolve estamina.", 13, COL_DIM)
+	var tip := _label("Tire 30% da vida em 2 s para atordoar o inimigo. Rolar no último instante devolve estamina.", 13, COL_DIM)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tip)
@@ -462,12 +464,8 @@ func _refresh() -> void:
 		pts[k] = p.points[k] + _draft[k]
 	var s := Stats.compute(pts, weapon, p.mods())
 	var cur := p.stats()
-	var thresholds := Progression.thresholds_centi()
 	var xp_line := "XP %s" % _num(p.xp())
-	if p.level < GameConfig.MAX_LEVEL:
-		xp_line += " / %s" % _num(float(thresholds[p.level + 1]) / GameConfig.XP_PRECISION)
-	else:
-		xp_line += " (nível máximo)"
+	xp_line += " / %s" % _num(float(Progression.threshold_centi(p.level + 1)) / GameConfig.XP_PRECISION)
 	var m := p.average_mastery()
 	_header.text = "Nível %d  ·  %s\nMaestria média: %s (%s)" % [p.level, xp_line, mastery_letter(m), _num(snappedf(m, 0.01))]
 	_summary.text = "HP %s   Estamina %s   Dano %s\nAtaques/s %s   Crítico %s%%" % [_diff(cur["hp"], s["hp"]),
@@ -568,7 +566,7 @@ func open_owned(prog: Progression) -> void:
 		c.queue_free()
 	var ids := _owned_ids(prog)
 	_owned_sub.text = "Você ainda não tem cartas. Elas aparecem depois das batalhas 1 e 4 de cada estágio." if ids.is_empty() \
-		else "Se uma carta aparecer de novo na escolha, ela melhora até o nível III."
+		else "No máximo %d cartas diferentes. Repetida melhora até o nível III; com %d, dá para trocar." % [CartasConfig.HAND_LIMIT, CartasConfig.HAND_LIMIT]
 	for id in ids:
 		_owned_box.add_child(_owned_card(CartasConfig.by_id(id), CartasConfig.level_of(id, prog.cards)))
 	_owned_scroll.scroll_vertical = 0
@@ -621,9 +619,9 @@ func _build_cards_panel() -> void:
 	box.size = Vector2(W - 40, H - 52)
 	box.add_theme_constant_override("separation", 10)
 	_cards_panel.add_child(box)
-	var title := _label("ESCOLHA UMA CARTA", 24, COL_GOLD, "title")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	_cards_title = _label("ESCOLHA UMA CARTA", 24, COL_GOLD, "title")
+	_cards_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_cards_title)
 	_cards_sub = _label("", 13, COL_DIM)
 	_cards_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cards_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -644,6 +642,7 @@ func open_cards(prog: Progression) -> void:
 	_prog = prog
 	_points_panel.visible = false
 	_cards_panel.visible = true
+	_swap_for = ""
 	_refresh_cards()
 
 func _refresh_cards() -> void:
@@ -657,8 +656,14 @@ func _refresh_cards() -> void:
 		return
 	if drawn:
 		progress_changed.emit()  # grava o sorteio: reabrir o jogo mostra as mesmas cartas
+	if _swap_for != "":
+		_show_swap()
+		return
+	_cards_title.text = "ESCOLHA UMA CARTA"
 	var m := p.average_mastery()
 	_cards_sub.text = "Nível %d  ·  maestria média: %s\nQuanto melhor a maestria, mais cartas raras." % [p.level, mastery_letter(m)]
+	if p.hand_full():
+		_cards_sub.text = "Você já tem %d cartas, o máximo.\nMelhore uma delas ou troque por uma nova." % CartasConfig.HAND_LIMIT
 	if p.pending_cards > 1:
 		_cards_sub.text += "\n%d escolhas pendentes" % p.pending_cards
 	for c in _cards_box.get_children():
@@ -673,6 +678,60 @@ func _refresh_cards() -> void:
 			shown.append(id)
 	for id in shown:
 		_cards_box.add_child(_card_button(CartasConfig.by_id(id)))
+	if p.hand_full():
+		_cards_box.add_child(_wide_button("FICAR COM AS MINHAS", _skip))
+
+func _wide_button(text: String, action: Callable) -> Button:
+	var b := _button(text, 14)
+	b.custom_minimum_size = Vector2(200, 40)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(action)
+	return b
+
+## Mão cheia e carta nova escolhida: a lista das suas cartas, para dizer qual sai.
+func _show_swap() -> void:
+	for c in _cards_box.get_children():
+		c.queue_free()
+	_cards_title.text = "QUAL CARTA SAI?"
+	_cards_sub.text = "%s entra no nível I.\nA carta que sair perde todos os níveis." % CartasConfig.by_id(_swap_for)["name"]
+	for id in _owned_ids(_prog):
+		_cards_box.add_child(_swap_button(CartasConfig.by_id(id), CartasConfig.level_of(id, _prog.cards)))
+	_cards_box.add_child(_wide_button("VOLTAR", func():
+		_swap_for = ""
+		_refresh_cards()))
+
+func _swap_button(card: Dictionary, level: int) -> Button:
+	var col: Color = RARITY_COLORS[card["rarity"]]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(W - 40, 60)
+	b.add_theme_stylebox_override("normal", UIStyle._box(Color(UIStyle.STONE_HI, 0.97), col, 2))
+	b.add_theme_stylebox_override("hover", UIStyle._box(Color("#2e2530"), col.lightened(0.3), 2))
+	b.add_theme_stylebox_override("pressed", UIStyle._box(Color("#3a2a1e"), UIStyle.GOLD, 3))
+	var v := VBoxContainer.new()
+	v.position = Vector2(12, 5)
+	v.size = Vector2(W - 64, 50)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	var nm := _label(CartasConfig.name_at(card, level), 15, COL_TEXT, "title")
+	var text := CartasConfig.text_at(card, level)
+	var free := int(card.get("unspent", 0)) * level
+	if free > 0:
+		text = "Sair tira %d pontos, dos livres e do maior atributo" % free
+	var tx := _label(text, 12, COL_DIM)
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.custom_minimum_size = Vector2(W - 64, 0)
+	for l in [nm, tx]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.add_child(v)
+	var id: String = card["id"]
+	b.pressed.connect(func(): _pick(_swap_for, id))
+	return b
+
+func _skip() -> void:
+	if _prog.skip_card():
+		_after_pick()
 
 ## "ATAQUE  ·  COMUM" (ou só um, quando os dois são iguais).
 func _card_tag(card: Dictionary) -> String:
@@ -699,6 +758,9 @@ func _card_button(card: Dictionary) -> Button:
 	var tx := _label(card["text"], 14, COL_TEXT)
 	if have > 0:
 		tag.text = "MELHORIA  ·  " + _card_tag(card)
+	elif _prog.hand_full():
+		tag.text = "TROCA  ·  " + _card_tag(card)
+	if have > 0:
 		tx.text = "Antes: %s\nAgora: %s" % [CartasConfig.text_at(card, have), CartasConfig.text_at(card, have + 1)]
 		tx.add_theme_font_size_override("font_size", 13)
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -728,9 +790,16 @@ func _pact_symbol(id: String) -> int:
 		_pact_symbols[key] = randi() % PactFrame.SYMBOLS
 	return _pact_symbols[key]
 
-func _pick(id: String) -> void:
-	if not _prog.pick_card(id):
+func _pick(id: String, out_id: String = "") -> void:
+	if out_id == "" and _prog.hand_full() and not _prog.cards.has(id):
+		_swap_for = id
+		_refresh_cards()
 		return
+	if _prog.pick_card(id, out_id):
+		_after_pick()
+
+func _after_pick() -> void:
+	_swap_for = ""
 	progress_changed.emit()
 	if _prog.pending_cards > 0:
 		_refresh_cards()

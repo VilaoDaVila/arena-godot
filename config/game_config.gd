@@ -10,9 +10,9 @@ const XP_BASE := {
 	3: {"mob": 64, "boss": 180},
 }
 const GRADE_PERCENT := {"C": 100, "B": 140, "A": 190, "S": 300}  # 14/12/2026 (antes 100/120/135/150)
-# 14/12/2026: nível máximo 30. Passo = 68 + 4 x (nível - 2). Campanha toda: C ~14, A 22, S 29.
-const XP_TO_NEXT := [68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 152, 156, 160, 164, 168, 172, 176, 180]
-const MAX_LEVEL := 30
+# Passo do nível n para o n+1 = XP_STEP_BASE + XP_STEP_GROW x (n - 1). 23/12/2026: sem nível máximo (era 30).
+const XP_STEP_BASE := 68
+const XP_STEP_GROW := 4
 const XP_PRECISION := 100  # centi-XP: tudo inteiro, sem arredondar
 
 # ---- Atributos (documento, seções 5 e 6, escala 5x) ----
@@ -20,7 +20,7 @@ const BASE_HP := 500
 const BASE_STAMINA := 500
 const BASE_DAMAGE := 35.0  # documento: 100; 35 por pedido do usuário (13/12/2026)
 # 14/12/2026: 1 ponto por nível até o 30, então cada ponto vale mais ou menos metade (antes 30 / 25 / 7% / 13%).
-const VIT_HP := 30  # 22/12/2026 (era 15): com o dano maior, investir em vida precisa valer a pena
+const VIT_HP := 40  # 23/12/2026 (era 30; 15 até 22/12): com o dano maior, investir em vida precisa valer a pena
 const VIG_STAMINA := 25  # 22/12/2026 (era 13); também acelera a recuperação, que acompanha a estamina máxima
 const STR_DAMAGE_PERCENT := 4.5  # 22/12/2026 (era 3,5)
 const POINTS_PER_LEVEL := 1
@@ -45,19 +45,32 @@ const MOB_HP := {
 	2: [400, 500, 450, 400, 500],
 	3: [500, 600, 550, 500, 600],
 }
+# Dano dos mobs (23/12/2026, pedido do usuário): cada mob tem o dano dele, e cada ataque também.
+# Referência: o golpe comum mata quem tem 500 de vida em 5 / 4 / 3 golpes nos níveis I / II / III (110 / 140 / 180);
+# golpe rápido ou em sequência tira menos, golpe lento e anunciado tira mais.
+# {id: {padrão (índice do MOVESETS): {tipo do ataque: dano}}}
 const MOB_DAMAGE := {
-	1: {"common": 50, "heavy": 80, "special": 100},
-	2: {"common": 70, "heavy": 100, "special": 130},
-	3: {"common": 90, "heavy": 120, "special": 150},
+	"s1_mob1": {5: {"beam": 90}, 0: {"beam": 105}},  # Sentinela: golpe duplo rápido, estocada
+	"s1_mob2": {6: {"orb": 75}, 0: {"beam": 95}},  # Musgo: pedrinhas em fila, o mais fraco
+	"s1_mob3": {7: {"gapring": 150}, 1: {"ring": 110}},  # Anel de Pedra: a onda com brecha esmaga
+	"s1_mob4": {8: {"sweep": 90}, 4: {"sweep": 90, "beam": 115}},  # Asa Sanguínea: asas leves, o mergulho dói
+	"s1_mob5": {9: {"ring": 100}, 3: {"beam": 135}},  # Totem: ondas curtas, pilares de osso
+	"s2_mob1": {10: {"beam": 145}, 5: {"beam": 110}},  # Lâmina Gêmea: cruz pesada, golpe duplo rápido
+	"s2_mob2": {11: {"orb": 110}, 6: {"orb": 90}},  # Enxame: muitas brasas fracas
+	"s2_mob3": {12: {"beam": 175}, 0: {"beam": 130}},  # Olho Vigia: o raio de mira lenta é o mais forte do nível
+	"s2_mob4": {13: {"sweep": 130, "ring": 110}, 8: {"sweep": 125}},  # Serpente: cauda
+	"s2_mob5": {14: {"gapring": 190, "orb": 160}, 9: {"ring": 130}},  # Gárgula: pedra pesada
+	"s3_mob1": {15: {"beam": 180}, 12: {"beam": 220}},  # Cavaleiro Oco: leque, estocada lenta
+	"s3_mob2": {16: {"ring": 170, "orb": 145}, 11: {"orb": 145}},  # Flor: muitos espinhos
+	"s3_mob3": {17: {"beam": 160}, 7: {"gapring": 215}},  # Espectro: rajada, grito
+	"s3_mob4": {18: {"sweep": 150}, 13: {"sweep": 170, "ring": 150}},  # Sanguessuga Rainha: chicotadas que curam
+	"s3_mob5": {19: {"ring": 185, "gapring": 260}, 14: {"gapring": 260, "orb": 220}},  # Colosso: o mais pesado de todos
 }
-# 22/12/2026 (pedido do usuário: variar mais e dificultar): o dano da tabela muda a cada mob do nível (1 a 5),
-# arredondado de 5 em 5. O mob 4 sobe menos porque já é um dos que mais tiram vida.
-const MOB_DAMAGE_RAMP := [0.9, 1.1, 1.3, 1.2, 1.5]
-# Dano dos chefes também subiu em 22/12/2026 (antes 70/100/130, 90/125/160, 110/150/190): sempre acima dos mobs.
+# Dano dos chefes: sobe junto com o dos mobs (23/12/2026; antes 90/125/165, 115/155/200, 140/190/240).
 const BOSSES := {
-	1: {"hp": 2500, "damage": {"normal": 90, "strong": 125, "special": 165}},
-	2: {"hp": 3500, "damage": {"normal": 115, "strong": 155, "special": 200}},
-	3: {"hp": 4500, "damage": {"normal": 140, "strong": 190, "special": 240}},
+	1: {"hp": 2500, "damage": {"normal": 125, "strong": 160, "special": 200}},
+	2: {"hp": 3500, "damage": {"normal": 155, "strong": 200, "special": 250}},
+	3: {"hp": 4500, "damage": {"normal": 190, "strong": 245, "special": 300}},
 }
 
 # Pedido do usuário (13/12/2026): HP dos mobs da tabela x4. Chefes não mudam. Espelha MOB_HP_MULTIPLIER.
@@ -66,11 +79,12 @@ const BOSS_HP_MULTIPLIER := 0.6  # chefes com 60% do HP do documento (13/12/2026
 # Cartas (13/12/2026): vida dos inimigos dos estágios 2 e 3 sobe (mobs e chefes). Espelha STAGE_HP_MULTIPLIER.
 const STAGE_HP_MULTIPLIER := {1: 1.0, 2: 1.2, 3: 1.35}  # 22/12/2026 (era 1,15 / 1,25): compensa as builds que melhoraram
 
-## Dano de um mob (i = 0 a 4 dentro do nível): tabela x MOB_DAMAGE_RAMP, de 5 em 5.
-static func mob_damage(stage: int, i: int) -> Dictionary:
+## Dano de um mob como {"padrão:tipo": dano}. Ex.: {"5:beam": 90, "0:beam": 105}.
+static func mob_damage(id: String) -> Dictionary:
 	var out := {}
-	for k in MOB_DAMAGE[stage]:
-		out[k] = int(roundf(MOB_DAMAGE[stage][k] * MOB_DAMAGE_RAMP[i] / 5.0)) * 5
+	for combo in MOB_DAMAGE[id]:
+		for kind in MOB_DAMAGE[id][combo]:
+			out["%d:%s" % [combo, kind]] = MOB_DAMAGE[id][combo][kind]
 	return out
 
 static func enemies() -> Array:
@@ -78,7 +92,7 @@ static func enemies() -> Array:
 	for stage in [1, 2, 3]:
 		for i in range(5):
 			list.append({"id": "s%d_mob%d" % [stage, i + 1], "stage": stage, "kind": "mob",
-				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": mob_damage(stage, i)})
+				"hp": MOB_HP[stage][i] * MOB_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": mob_damage("s%d_mob%d" % [stage, i + 1])})
 		list.append({"id": "s%d_boss" % stage, "stage": stage, "kind": "boss",
 			"hp": BOSSES[stage]["hp"] * BOSS_HP_MULTIPLIER * STAGE_HP_MULTIPLIER[stage], "damage": BOSSES[stage]["damage"]})
 	return list
@@ -122,13 +136,18 @@ const POTIONS_PER_BATTLE := 2  # poções no frasco
 # A fogueira (depois do chefe) e a morte enchem o frasco.
 const POTION_RECHARGE_BATTLES := 2
 const POTION_HEAL_PERCENT := 40.0  # P9 (13/12/2026), era 50
-const RECOVER_MULTIPLIER := 7.0 / 3.0  # PROVISÓRIO
+const RECOVER_MULTIPLIER := 7.0 / 3.0  # dano no inimigo atordoado (PROVISÓRIO)
+# Atordoamento (23/12/2026, pedido do usuário; o cansaço depois de cada padrão saiu): tirar STUN_DAMAGE_PERCENT da vida
+# máxima em STUN_WINDOW s interrompe o inimigo por STUN_TIME s. Depois, STUN_COOLDOWN s sem poder atordoar de novo
+# (o dano desse tempo não conta). No núcleo e no visual o modo continua se chamando "recover".
+const STUN_DAMAGE_PERCENT := {"mob": 30.0, "boss": 10.0}
+const STUN_WINDOW := 2.0
+const STUN_TIME := 2.0
+const STUN_COOLDOWN := 5.0
 # P4 (13/12/2026): giro e anel com brecha usam a faixa especial; o padrão-assinatura (1º do moveset)
 # sobe de "normal" para SIGNATURE_TIER.
 const HAZARD_TIER := {"beam": "normal", "ring": "normal", "orb": "normal", "sweep": "special", "gapring": "special"}
 const SIGNATURE_TIER := "strong"
-# PROVISÓRIO: faixa do mob equivalente à do chefe (mesma posição). Espelha mobTier em config/combat.js
-const MOB_TIER := {"normal": "common", "strong": "heavy", "special": "special"}
 # Padrões de cada inimigo (todos diferentes, 13/12/2026). Espelha movesets em config/combat.js.
 # Índices em core/battle.gd (_make_combo): 0-4 protótipo; 5-19 mobs; 20-25 chefes 2 e 3.
 const MOVESETS := {
@@ -140,25 +159,23 @@ const MOVESETS := {
 # Ritmo dos mobs (PROVISÓRIO, espelha mobPace): um padrão novo a cada ~2,4 s
 # (~60% da velocidade inicial do jogador). Chefes mantêm o ritmo do protótipo.
 const MOB_ATTACK_INTERVAL := 2.4
-const MOB_RECOVER_SHARE := 0.7
-const MOB_MIN_RECOVER := 1.2  # cansado no mínimo 1,2 s
-const MOB_MIN_BETWEEN := 0.3
+const MOB_MIN_PAUSE := 1.5  # pausa mínima entre padrões (sem cansaço: o inimigo só espera)
 # Cura dos inimigos (PROVISÓRIO). Espelha traits em config/combat.js.
+# 23/12/2026: lifesteal_percent baixou porque o dano subiu; a cura por golpe ficou parecida.
 # regen_percent: % do HP máximo ao terminar cada padrão. lifesteal_percent: % do dano causado.
 const TRAITS := {
-	"s1_mob2": {"regen_percent": 6.0}, "s1_mob4": {"lifesteal_percent": 60.0}, "s1_mob5": {"lifesteal_percent": 40.0},
-	"s2_mob2": {"regen_percent": 5.0}, "s2_mob4": {"lifesteal_percent": 50.0}, "s2_mob5": {"regen_percent": 4.0},
-	"s3_mob2": {"regen_percent": 4.0, "lifesteal_percent": 30.0}, "s3_mob4": {"lifesteal_percent": 70.0},
-	"s3_mob5": {"regen_percent": 4.0, "lifesteal_percent": 30.0},
-	"s2_boss": {"regen_percent": 1.0}, "s3_boss": {"lifesteal_percent": 25.0},  # P5, P6, P7
+	"s1_mob2": {"regen_percent": 6.0}, "s1_mob4": {"lifesteal_percent": 45.0}, "s1_mob5": {"lifesteal_percent": 30.0},
+	"s2_mob2": {"regen_percent": 5.0}, "s2_mob4": {"lifesteal_percent": 40.0}, "s2_mob5": {"regen_percent": 4.0},
+	"s3_mob2": {"regen_percent": 4.0, "lifesteal_percent": 20.0}, "s3_mob4": {"lifesteal_percent": 50.0},
+	"s3_mob5": {"regen_percent": 4.0, "lifesteal_percent": 20.0},
+	"s2_boss": {"regen_percent": 1.0}, "s3_boss": {"lifesteal_percent": 18.0},  # P5, P6, P7
 }
 
 const FURY_BELOW_HP_PERCENT := 50.0
-const FURY_SPEED := 0.75
+const FURY_SPEED := 0.65  # 23/12/2026 (era 0,75): preparo, sequência e pausas mais curtos
+const FURY_MIN_TELEGRAPH := 0.45  # s: na fúria nenhum aviso fica mais curto que isto, para dar tempo de reagir
 const START_DELAY := 1.4
-const BETWEEN_COMBOS := 0.9
-const RECOVER_TIME := 2.1
-const RECOVER_TIME_FURY := 1.7
+const BOSS_PAUSE := 3.0  # pausa entre padrões do chefe (antes 2,1 cansado + 0,9 de espera)
 const TELEGRAPH := {"beam": 0.75, "ring": 0.7, "orb": 0.9, "sweep": 0.8, "gapring": 0.9}
 const ACTIVE_BEAM := 0.18
 const ACTIVE_ORB := 0.2
@@ -185,10 +202,13 @@ const GRADE_S_MIN_PERFECTS := 1  # S também exige pelo menos 1 PERFEITO na luta
 # vida x NG_HP x NG_STAGE_HP x (poder do jogador normal do seu nível / do nível esperado daquela luta),
 # dano x NG_DAMAGE x NG_STAGE_DAMAGE x (vida do normal do seu nível / do nível esperado). Normal = NG_NORMAL_SHARE, sem cartas.
 # 22/12/2026: cresce a cada volta e conta as cartas (antes NG+2 em diante era igual ao NG+1).
-# As tabelas por volta já contam as 6 cartas ganhas em cada uma (medido por simulação com 8 builds; se as cartas ou os
-# atributos mudarem, medir de novo). Índice 0 = NG+1; depois do fim da tabela vale o último valor.
-const NG_HP := [1.2, 1.75, 2.4, 3.8, 6.0, 8.5, 12.5, 18.0, 26.0, 37.0, 50.0, 67.0, 100.0, 150.0, 190.0, 230.0]
-const NG_DAMAGE := [1.75, 2.2, 2.6, 3.0, 3.4, 3.7, 4.0, 4.3, 4.6]  # sobe devagar: alto demais, todo golpe bate no NG_MAX_HIT e fica igual
+# 23/12/2026: com o limite de 6 cartas a força das cartas para de crescer por volta do NG+2, e o nível não tem mais teto.
+# As tabelas valem para as primeiras voltas (índice 0 = NG+1). Depois delas o valor cresce sem fim: x (1 + NG_*_GROW) por volta.
+# Medido por simulação com várias builds; se as cartas ou os atributos mudarem, medir de novo.
+const NG_HP := [1.05, 1.25, 1.4]
+const NG_HP_GROW := 0.04
+const NG_DAMAGE := [1.0, 1.03, 1.06]
+const NG_DAMAGE_GROW := 0.02
 # Ajuste por nível do jogo: o I e o II ficavam fáceis demais para quem já volta com cartas.
 const NG_STAGE_HP := {1: 1.3, 2: 1.2, 3: 1.05}
 const NG_STAGE_DAMAGE := {1: 1.2, 2: 1.1, 3: 1.0}

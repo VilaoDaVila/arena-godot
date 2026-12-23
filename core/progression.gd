@@ -16,20 +16,15 @@ var pending_cards: int = 0  # escolhas de carta ainda não feitas
 var card_offer: Array = []  # cartas sorteadas da escolha atual (vazio = ainda não sorteou)
 var grades := {}  # última nota de cada estágio (id do inimigo -> nota); a média é a maestria média
 
-static func thresholds_centi() -> Array:
-	var t: Array = [0, 0]
-	var acc := 0
-	for need in GameConfig.XP_TO_NEXT:
-		acc += need * GameConfig.XP_PRECISION
-		t.append(acc)
-	return t
+## XP total (centi-XP) para chegar ao nível lv. Sem nível máximo (23/12/2026).
+static func threshold_centi(lv: int) -> int:
+	var n := maxi(0, lv - 1)
+	return (GameConfig.XP_STEP_BASE * n + GameConfig.XP_STEP_GROW * n * (n - 1) / 2) * GameConfig.XP_PRECISION
 
 static func level_for_xp_centi(x: int) -> int:
-	var t := thresholds_centi()
 	var lv := 1
-	for l in range(2, GameConfig.MAX_LEVEL + 1):
-		if x >= t[l]:
-			lv = l
+	while x >= threshold_centi(lv + 1):
+		lv += 1
 	return lv
 
 static func xp_for_victory_centi(enemy: Dictionary, grade: String) -> int:
@@ -109,10 +104,19 @@ func get_card_offer(rng: SeededRng = null) -> Array:
 		card_offer = Cartas.draw_offer(cards, grades.values(), rng if rng != null else SeededRng.new(randi()))
 	return card_offer.duplicate()
 
-## Escolhe uma carta da oferta atual e aplica o efeito.
-func pick_card(id: String) -> bool:
+## Mão cheia: já tem HAND_LIMIT cartas diferentes. Daí em diante só melhora uma delas ou troca (23/12/2026).
+func hand_full() -> bool:
+	return Cartas.hand_full(cards)
+
+## Escolhe uma carta da oferta atual e aplica o efeito. Com a mão cheia, uma carta nova exige out_id:
+## a carta que sai, com todos os níveis dela. A nova entra no nível I.
+func pick_card(id: String, out_id: String = "") -> bool:
 	if not card_offer.has(id):
 		return false
+	if hand_full() and not cards.has(id):
+		if not cards.has(out_id):
+			return false
+		_drop_card(out_id)
 	var c := CartasConfig.by_id(id)
 	cards.append(id)
 	var pts: Dictionary = c.get("points", {})
@@ -122,6 +126,32 @@ func pick_card(id: String) -> bool:
 	card_offer = []
 	pending_cards -= 1
 	return true
+
+## Mão cheia: fica com as cartas que tem e gasta a escolha.
+func skip_card() -> bool:
+	if pending_cards <= 0 or not hand_full():
+		return false
+	card_offer = []
+	pending_cards -= 1
+	return true
+
+## Tira a carta e os pontos que ela deu. Pontos livres (Treino) saem primeiro dos não gastos e depois do maior atributo.
+func _drop_card(id: String) -> void:
+	var c := CartasConfig.by_id(id)
+	var n := cards.count(id)
+	cards = cards.filter(func(x): return x != id)
+	var pts: Dictionary = c.get("points", {})
+	for attr in pts:
+		points[attr] = maxi(0, points[attr] - pts[attr] * n)
+	for i in range(int(c.get("unspent", 0)) * n):
+		if unspent_points > 0:
+			unspent_points -= 1
+			continue
+		var top := "vit"
+		for attr in points:
+			if points[attr] > points[top]:
+				top = attr
+		points[top] = maxi(0, points[top] - 1)
 
 func total_attribute_points() -> int:
 	return points["vit"] + points["vig"] + points["str"] + points.get("dex", 0) + points.get("cri", 0) + unspent_points
@@ -135,7 +165,7 @@ func snapshot() -> Dictionary:
 static func from_snapshot(s: Dictionary) -> Progression:
 	var p := Progression.new()
 	p.xp_centi = int(s.get("xp_centi", 0))
-	p.level = clampi(int(s.get("level", 1)), 1, GameConfig.MAX_LEVEL)
+	p.level = maxi(1, int(s.get("level", 1)))
 	var pts: Dictionary = s.get("points", {})
 	for k in p.points:
 		p.points[k] = int(pts.get(k, 0))

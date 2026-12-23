@@ -11,21 +11,128 @@ func _eq(label: String, got, want) -> void:
 		failures += 1
 		printerr("FALHOU %s: obtido=%s esperado=%s" % [label, str(got), str(want)])
 
-# ---- 22/12/2026: dano por mob e baralho com melhorias ----
+# ---- 23/12/2026: dano por mob e por ataque ----
+func _avg(a: Array) -> float:
+	var t := 0.0
+	for x in a:
+		t += x
+	return t / a.size()
+
 func _test_damage_table() -> void:
-	var want := {
-		1: [[45, 70, 90], [55, 90, 110], [65, 105, 130], [60, 95, 120], [75, 120, 150], [90, 125, 165]],
-		2: [[65, 90, 115], [75, 110, 145], [90, 130, 170], [85, 120, 155], [105, 150, 195], [115, 155, 200]],
-		3: [[80, 110, 135], [100, 130, 165], [115, 155, 195], [110, 145, 180], [135, 180, 225], [140, 190, 240]],
-	}
 	var list := GameConfig.enemies()
+	for s in range(3):
+		var boss: Dictionary = list[s * 6 + 5]["damage"]
+		var all: Array = []
+		for i in range(5):
+			var e: Dictionary = list[s * 6 + i]
+			var vals: Array = e["damage"].values()
+			all.append_array(vals)
+			var combos := {}
+			for k in e["damage"]:
+				combos[int(str(k).split(":")[0])] = true
+			for m in GameConfig.MOVESETS[e["id"]]:
+				_eq("%s padrão %d tem dano" % [e["id"], m], combos.has(m), true)
+			_eq("%s varia por ataque" % e["id"], vals.min() < vals.max(), true)
+			_eq("%s abaixo do chefe" % e["id"], vals.max() < boss["special"] and _avg(vals) < _avg(boss.values()), true)
+		_eq("golpes para matar 500 de vida no nível %d" % (s + 1), ceili(500.0 / _avg(all)), 5 - s)
+	# em luta de verdade, todo golpe de mob usa a tabela (nunca a média de reserva)
 	for i in range(18):
-		var st: int = i / 6 + 1
-		_eq("dano " + list[i]["id"], list[i]["damage"].values(), want[st][i % 6])
-		if i % 6 < 5:
-			for k in range(3):
-				_eq("%s abaixo do chefe" % list[i]["id"], want[st][i % 6][k] < want[st][5][k], true)
-	_eq("Vitalidade +30", Stats.compute({"vit": 6})["hp"], 680.0)
+		if i % 6 == 5:
+			continue
+		var b := Battle.new(list[i], Stats.compute({}, 0), SeededRng.new(i + 1))
+		var seen := {}
+		for f in range(3600):
+			b.player["hp"] = 500.0
+			for e in b.update(1.0 / 60.0):
+				if e["type"] == "playerHit":
+					seen[int(e["damage"])] = true
+		var ok := true
+		for d in seen:
+			ok = ok and list[i]["damage"].values().has(d)
+		_eq("%s: golpes da luta estão na tabela" % list[i]["id"], ok and seen.size() >= 1, true)
+	_eq("Vitalidade +40", Stats.compute({"vit": 6})["hp"], 740.0)
+
+func _hit(b: Battle, dmg: float) -> void:
+	b.arrows.append({"t": 0.999, "angle": 0.0, "done": false, "mult": dmg / float(b.stats["damage"])})
+	_run(b, 0.05)
+
+func _run(b: Battle, secs: float) -> void:
+	for i in range(int(secs * 60.0)):
+		b.update(1.0 / 60.0)
+
+func _test_stun() -> void:
+	for id in ["s1_mob1", "s3_mob5", "s1_boss", "s3_boss"]:
+		var c := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(4))
+		c.player["invulnerable"] = 1e9
+		var tired := false
+		for i in range(3600):
+			c.update(1.0 / 60.0)
+			tired = tired or c.enemy["mode"] == "recover"
+		_eq("sem cansaço: " + id, tired, false)
+	var st := Stats.compute({}, 0)
+	st["crit"] = 0.0
+	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 180
+	b.player["invulnerable"] = 1e9
+	_hit(b, 100.0)
+	_run(b, 2.1)
+	_hit(b, 100.0)
+	_eq("atordoar: golpes longe um do outro não somam", b.enemy["mode"] == "recover", false)
+	while b.enemy["mode"] != "combo" or b.hazards.is_empty():
+		b.update(1.0 / 60.0)
+	b.enemy["hp"] = b.enemy["max_hp"]
+	b.enemy["stun_hits"] = []
+	_hit(b, 90.0)
+	_hit(b, 90.0)
+	_eq("atordoar: 30% em 2 s para o padrão", [b.enemy["mode"], b.enemy["steps"], b.hazards], ["recover", [], []])
+	var hp: float = b.enemy["hp"]
+	_hit(b, 10.0)
+	_eq("atordoado leva o bônus", hp - b.enemy["hp"], 10.0 * GameConfig.RECOVER_MULTIPLIER)
+	while b.enemy["mode"] == "recover":
+		b.update(1.0 / 60.0)
+	_eq("recarga começa no fim do atordoamento", b.enemy["stun_cd"] > GameConfig.STUN_COOLDOWN - 0.1, true)
+	b.enemy["max_hp"] = 1e4
+	b.enemy["hp"] = 1e4
+	b.enemy["fury"] = false
+	_hit(b, 3500.0)
+	_eq("na recarga não atordoa", b.enemy["mode"] == "recover", false)
+	_run(b, 5.1)
+	_hit(b, 100.0)
+	_eq("dano da recarga não conta", b.enemy["mode"] == "recover", false)
+	_hit(b, 3000.0)
+	_eq("depois da recarga atordoa de novo", b.enemy["mode"], "recover")
+	var f := Battle.new(GameConfig.enemy_by_id("s1_boss"), st, SeededRng.new(4))
+	f.enemy["fury"] = true
+	_eq("fúria acelera o preparo", f.spawn_hazard({"kind": "orb", "angle": 0.0})["telegraph"], 0.9 * GameConfig.FURY_SPEED)
+	_eq("fúria: aviso mínimo", f.spawn_hazard({"kind": "beam", "angle": 0.0, "width": 0.3, "telegraph": 0.5})["telegraph"], GameConfig.FURY_MIN_TELEGRAPH)
+	var ch := Battle.new(GameConfig.enemy_by_id("s1_boss"), st, SeededRng.new(4))
+	ch.player["invulnerable"] = 1e9
+	var limite: float = ch.enemy["max_hp"] * GameConfig.STUN_DAMAGE_PERCENT["boss"] / 100.0
+	_hit(ch, limite * 0.6)
+	_eq("chefe: abaixo do limite não atordoa", ch.enemy["mode"] == "recover", false)
+	_hit(ch, limite * 0.5)
+	_eq("chefe: passou do limite em 2 s, atordoa", ch.enemy["mode"], "recover")
+
+func _test_hand_limit() -> void:
+	var p := Progression.new()
+	p.cards = ["corpo_forte", "corpo_forte", "treino", "carrasco", "fonte_viva", "couro_grosso"]
+	_eq("5 diferentes: mão não está cheia", [p.hand_full(), p.skip_card()], [false, false])
+	p.cards.append("ponta_afiada")
+	_eq("6 diferentes: mão cheia", p.hand_full(), true)
+	p.points["vit"] = 5
+	p.points["str"] = 7
+	p.unspent_points = 1
+	p.pending_cards = 4
+	p.card_offer = ["ponta_afiada", "carrasco", "flecha_dupla"]
+	_eq("nova sem dizer qual sai", [p.pick_card("flecha_dupla"), p.pick_card("flecha_dupla", "pe_leve"), p.pending_cards], [false, false, 4])
+	_eq("troca", p.pick_card("flecha_dupla", "corpo_forte"), true)
+	_eq("troca: sai com todos os níveis, entra no I", p.cards, ["treino", "carrasco", "fonte_viva", "couro_grosso", "ponta_afiada", "flecha_dupla"])
+	_eq("troca: leva os pontos da carta", p.points["vit"], 1)
+	p.card_offer = ["braco_firme"]
+	p.pick_card("braco_firme", "treino")
+	_eq("tirar o Treino: 1 ponto livre e 3 do maior atributo", [p.unspent_points, p.points["str"]], [0, 8])
+	p.card_offer = ["carrasco"]
+	_eq("melhoria não tira carta", [p.pick_card("carrasco"), p.cards.size()], [true, 7])
+	_eq("ficar com as minhas", [p.skip_card(), p.pending_cards, p.skip_card()], [true, 0, false])
 
 func _pct(x: float) -> String:
 	return "%d%%" % roundi(x)
@@ -116,7 +223,7 @@ func _test_ng_plus_growth() -> void:
 	var last := maxi(GameConfig.NG_HP.size(), GameConfig.NG_DAMAGE.size())
 	_eq("NG+: tabelas nunca diminuem", [_never_falls(GameConfig.NG_HP), _never_falls(GameConfig.NG_DAMAGE)], [true, true])
 	var list := GameConfig.enemies()
-	for level in [14, 22, 30]:
+	for level in [17, 22, 30, 60]:
 		var c := Campaign.new()
 		c.progression.level = level
 		var normal_hp := float(Campaign.normal_stats(level)["hp"])
@@ -125,7 +232,6 @@ func _test_ng_plus_growth() -> void:
 			c.cycle = n
 			var now: Array = []
 			var grows := true
-			var stable := true
 			var survives := true
 			var under_boss := true
 			var harder := true
@@ -136,37 +242,23 @@ func _test_ng_plus_growth() -> void:
 				survives = survives and d.max() < normal_hp
 				if n == 1:
 					harder = harder and now[i]["hp"] > list[i]["hp"]
-					for k in range(3):
+					for k in range(d.size()):
 						harder = harder and d[k] > list[i]["damage"].values()[k]
 				if not prev.is_empty():
 					grows = grows and now[i]["hp"] > prev[i]["hp"]
-					stable = stable and is_equal_approx(now[i]["hp"], prev[i]["hp"])
-					for k in range(3):
+					for k in range(d.size()):
 						grows = grows and d[k] >= prev[i]["damage"].values()[k] - 1e-6
-						stable = stable and is_equal_approx(d[k], prev[i]["damage"].values()[k])
 			for i in range(18):
-				for k in range(3):
-					if i % 6 < 5 and now[i]["damage"].values()[k] >= now[(i / 6) * 6 + 5]["damage"].values()[k]:
-						under_boss = false
+				if i % 6 < 5 and now[i]["damage"].values().max() >= now[(i / 6) * 6 + 5]["damage"]["special"]:
+					under_boss = false
 			var tag := "NG+%d nível %d: " % [n, level]
 			_eq(tag + "nenhum golpe mata o jogador normal de vida cheia", survives, true)
 			_eq(tag + "mobs abaixo do chefe", under_boss, true)
-			_eq(tag + "dano varia entre mobs", now[0]["damage"]["common"] < now[2]["damage"]["common"], true)
-			if n <= 3:
-				for s in range(3):
-					var commons := {}
-					for j in range(5):
-						commons[roundi(now[s * 6 + j]["damage"]["common"])] = true
-					_eq(tag + "5 danos comuns diferentes (%d)" % (s + 1), commons.size(), 5)
-			for s in range(3):
-				_eq(tag + "mob 5 bate mais que o mob 1 (%d)" % (s + 1), now[s * 6 + 4]["damage"]["common"] > now[s * 6]["damage"]["common"], true)
 			for s in [6, 12]:
 				_eq(tag + "chefe seguinte tem mais vida e dano", [now[s + 5]["hp"] > now[s - 1]["hp"], now[s + 5]["damage"]["special"] >= now[s - 1]["damage"]["special"] - 1e-6], [true, true])
 			if n == 1:
 				_eq(tag + "mais duro que a primeira volta", harder, true)
-			if n > last:
-				_eq(tag + "estável depois da última volta que conta", stable, true)
-			elif n > 1:
+			if n > 1:  # também depois do fim da tabela: o NG+ cresce sem limite (23/12/2026)
 				_eq(tag + "mais difícil que a volta anterior", grows, true)
 			prev = now
 	_eq("NG+: a primeira volta não muda", Campaign.new().current_enemy(), list[0])
@@ -226,8 +318,8 @@ func _init() -> void:
 	_eq("terminou", r["finished"], true)
 	_eq("xp total com C", c.progression.xp(), 1200.0)
 
-	# dano dos mobs: faixa "normal" do chefe vira "common" do mob
-	for pair in [["s1_mob1", 45], ["s2_mob3", 90], ["s3_mob5", 135]]:
+	# golpe solto de mob (fora de padrão): a média da tabela dele
+	for pair in [["s1_mob1", 98], ["s2_mob3", 153], ["s3_mob5", 231]]:
 		var b := Battle.new(GameConfig.enemy_by_id(pair[0]), Stats.compute({}, 0), SeededRng.new(7))
 		b.enemy["timer"] = 1e9
 		b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.3})
@@ -273,7 +365,7 @@ func _init() -> void:
 					hit = true
 		_eq("brecha %s" % pair[0], hit, pair[1])
 
-	# vampirismo do mob 4: 60% de 60
+	# vampirismo do mob 4: 45% de 98 (média)
 	var v := Battle.new(GameConfig.enemy_by_id("s1_mob4"), Stats.compute({}, 0), SeededRng.new(7))
 	v.enemy["timer"] = 1e9
 	v.enemy["hp"] = 100.0
@@ -283,8 +375,8 @@ func _init() -> void:
 		for e in v.update(1.0 / 60.0):
 			if e["type"] == "enemyHeal":
 				healed += e["amount"]
-	_eq("vampirismo", healed, 36.0)
-	_eq("hp após vampirismo", v.enemy["hp"], 136.0)
+	_eq("vampirismo", healed, 44.1)
+	_eq("hp após vampirismo", v.enemy["hp"], 144.1)
 
 	# regeneração do mob 2: 6% de 400 ao terminar um padrão; chefe não cura
 	for pair in [["s1_mob2", true], ["s1_boss", false]]:
@@ -422,10 +514,11 @@ func _init() -> void:
 		var mx: float = sb.player["max_stamina"]
 		sb.roll(1)
 		_eq("rolar custa 150 (vig %d)" % vg, sb.player["stamina"], mx - 150.0)
-	for case in [["s1_mob1", false, "beam", 45], ["s1_mob1", true, "beam", 70], ["s1_boss", true, "beam", 125], ["s2_mob1", false, "sweep", 115]]:
+	for case in [["s1_mob1", 0, "beam", 105], ["s1_mob1", 5, "beam", 90], ["s1_boss", 0, "beam", 160], ["s2_mob4", 8, "sweep", 125]]:
 		var tb := Battle.new(GameConfig.enemy_by_id(case[0]), Stats.compute({}, 0), SeededRng.new(7))
 		tb.enemy["timer"] = 1e9
-		tb.enemy["signature"] = case[1]
+		tb.enemy["last_combo"] = case[1]
+		tb.enemy["signature"] = true
 		if case[2] == "beam":
 			tb.spawn_hazard({"kind": "beam", "angle": tb.player["angle"], "width": 0.3})
 		else:
@@ -469,6 +562,8 @@ func _init() -> void:
 
 	_test_damage_table()
 	_test_card_levels()
+	_test_stun()
+	_test_hand_limit()
 	_test_ng_plus_growth()
 
 	# vida dos 18 inimigos (22/12/2026)
@@ -547,7 +642,7 @@ func _init() -> void:
 	var ngf := Campaign.ng_plus_factors(0, ng.progression.level, ng.cycle)
 	var ngbase: Dictionary = GameConfig.enemy_by_id("s1_mob1")
 	_eq("NG+: vida do inimigo", absf(float(ng.current_enemy()["hp"]) - float(ngbase["hp"]) * ngf["hp"]) < 1e-6, true)
-	_eq("NG+: dano do inimigo", absf(float(ng.current_enemy()["damage"]["heavy"]) - float(ngbase["damage"]["heavy"]) * ngf["damage"]) < 1e-6, true)
+	_eq("NG+: dano do inimigo", absf(float(ng.current_enemy()["damage"]["5:beam"]) - float(ngbase["damage"]["5:beam"]) * ngf["damage"]) < 1e-6, true)
 	var ng_hp_before: float = ng.current_enemy()["hp"]
 	ng.progression.points["str"] += 10
 	_eq("NG+: a build não muda o inimigo", ng.current_enemy()["hp"], ng_hp_before)

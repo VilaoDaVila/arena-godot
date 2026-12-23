@@ -92,7 +92,7 @@
    },
    "weapon": 0,
    "result": {
-    "hp": 680,
+    "hp": 740,
     "stamina": 500,
     "damage": 35,
     "aps": 0.7,
@@ -150,7 +150,7 @@
    },
    "weapon": 2,
    "result": {
-    "hp": 590,
+    "hp": 620,
     "stamina": 550,
     "damage": 54.61924999999999,
     "aps": 0.7,
@@ -432,7 +432,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 410,
+    "player_hp": 375,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -555,7 +555,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 410,
+    "player_hp": 375,
     "stamina": 470.83333333333286,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -589,7 +589,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 335,
+    "player_hp": 300,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -623,7 +623,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 410,
+    "player_hp": 375,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -744,7 +744,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 210,
+    "player_hp": 175,
     "stamina": 500,
     "potions": 1,
     "angle": 1.5707963267948966,
@@ -876,8 +876,6 @@
      "combo0",
      "telegraph",
      "playerHit",
-     "telegraph",
-     "playerHit",
      "dead"
     ]
    }
@@ -917,7 +915,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 383,
+    "player_hp": 337.5,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -973,7 +971,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 320,
+    "player_hp": 316,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1200,7 +1198,7 @@
    "can_revive": true,
    "expected": {
     "state": "play",
-    "player_hp": 60,
+    "player_hp": 25,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1260,7 +1258,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 380,
+    "player_hp": 310,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1369,6 +1367,63 @@
    }
   },
   {
+   "name": "stun",
+   "seed": 7,
+   "ops": [
+    {
+     "op": "set",
+     "key": "enemy.max_hp",
+     "value": 110
+    },
+    {
+     "op": "set",
+     "key": "enemy.hp",
+     "value": 110
+    },
+    {
+     "op": "run",
+     "secs": 1.5
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 1.5
+    },
+    {
+     "op": "shoot"
+    },
+    {
+     "op": "run",
+     "secs": 9
+    }
+   ],
+   "cards": [],
+   "can_revive": false,
+   "expected": {
+    "state": "win",
+    "player_hp": 500,
+    "stamina": 445.33333333333303,
+    "potions": 2,
+    "angle": 1.5707963267948966,
+    "z": 0,
+    "enemy_hp": 0,
+    "fury": false,
+    "enemy_mode": "recover",
+    "events": [
+     "combo0",
+     "telegraph",
+     "shot",
+     "enemyHit",
+     "stun",
+     "shot",
+     "enemyHit",
+     "win"
+    ]
+   }
+  },
+  {
    "name": "seeded_fury_run",
    "seed": 42,
    "ops": [
@@ -1396,7 +1451,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 97675,
+    "player_hp": 96940,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1738,6 +1793,72 @@
       "corpo_forte"
      ]
     ]
+   },
+   {
+    "owned": [
+     "carrasco",
+     "treino",
+     "fonte_viva",
+     "couro_grosso",
+     "ponta_afiada",
+     "sangue_poder"
+    ],
+    "grades": [
+     "A"
+    ],
+    "seed": 11,
+    "offers": [
+     [
+      "couro_grosso",
+      "carrasco",
+      "equilibrio"
+     ],
+     [
+      "couro_grosso",
+      "treino",
+      "flecha_dupla"
+     ],
+     [
+      "carrasco",
+      "sangue_poder",
+      "equilibrio"
+     ]
+    ]
+   },
+   {
+    "owned": [
+     "carrasco",
+     "carrasco",
+     "carrasco",
+     "treino",
+     "fonte_viva",
+     "fonte_viva",
+     "couro_grosso",
+     "ponta_afiada",
+     "pe_leve"
+    ],
+    "grades": [
+     "B",
+     "S"
+    ],
+    "seed": 12,
+    "offers": [
+     [
+      "ponta_afiada",
+      "treino",
+      "sanguessuga"
+     ],
+     [
+      "treino",
+      "fonte_viva",
+      "olho_atento"
+     ],
+     [
+      "treino",
+      "pe_leve",
+      "olho_atento"
+     ]
+    ]
    }
   ],
   "stats": [
@@ -1750,7 +1871,7 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 43.904,
+     "damage": 43.75,
      "aps": 0.7,
      "crit": 5,
      "critMult": 2
@@ -1769,7 +1890,7 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 47.85536000000001,
+     "damage": 47.68750000000001,
      "aps": 1.393,
      "crit": 23,
      "critMult": 2
@@ -2154,6 +2275,44 @@
      "damage": 38.150000000000006,
      "aps": 1.393,
      "crit": 58,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "corpo_vidro",
+     "sangue_poder",
+     "ponta_afiada",
+     "ponta_afiada"
+    ],
+    "points": {},
+    "result": {
+     "hp": 375,
+     "stamina": 500,
+     "damage": 66.50000000000001,
+     "aps": 0.7,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "corpo_vidro",
+     "sangue_poder",
+     "ponta_afiada",
+     "ponta_afiada"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 375,
+     "stamina": 500,
+     "damage": 72.48500000000003,
+     "aps": 1.393,
+     "crit": 23,
      "critMult": 2
     }
    }

@@ -104,14 +104,17 @@ func _test_phases() -> void:
 
 	for id in ["s1_boss", "s1_mob1"]:
 		b = _battle(id)
-		b.player["max_hp"] = 1e6
-		b.player["hp"] = 1e6
-		while b.enemy["mode"] != "recover":
-			b.update(DT)
+		b.enemy["stun_hits"] = [[0.5, b.enemy["max_hp"] * 0.2]]
 		_step(b, 0.3)
-		b.player["max_hp"] = 500.0
-		b.player["hp"] = 400.0
-		_same("cansado (%s)" % id, b)
+		_same("dano recente contando para atordoar (%s)" % id, b)
+		b.enemy["stun_hits"] = [[0.0, b.enemy["max_hp"] * 0.4]]
+		_step(b, 0.3)
+		_eq("atordoado (%s)" % id, b.enemy["mode"], "recover")
+		_same("atordoado (%s)" % id, b)
+		b = _battle(id)
+		b.enemy["stun_cd"] = 3.0
+		_step(b, 0.3)
+		_same("na recarga do atordoamento (%s)" % id, b)
 
 	for kind in ["beam", "orb", "ring", "gapring", "sweep"]:
 		b = _battle()

@@ -378,6 +378,10 @@ func _on_event(e: Dictionary) -> void:
 		"perfect":
 			_say("PERFEITO")
 			sfx.play("perfect")
+		"stun":
+			_say("ATORDOADO")
+			sfx.play("hit_big")
+			view.shake = maxf(view.shake, 0.2)
 		"fury":
 			_say("FÚRIA")
 			sfx.play("fury")

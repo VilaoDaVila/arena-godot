@@ -12,7 +12,7 @@ static func neutral_mods() -> Dictionary:
 		"revive_percent_add": 0.0, "perfect_shot_bonus": 0.0,
 	}
 
-## Soma os efeitos de uma lista de ids. "_mult" multiplica; o resto soma.
+## Soma os efeitos de uma lista de ids. "_mult" multiplica (menos o dano, que soma os bônus); o resto soma.
 ## Repetição = nível da carta: com "up_mods" vale só o efeito do nível atual; sem ele, o efeito soma por cópia.
 static func combine_mods(card_ids: Array) -> Dictionary:
 	var m := neutral_mods()
@@ -36,7 +36,9 @@ static func combine_mods(card_ids: Array) -> Dictionary:
 			if not m.has(k):
 				push_error("Modificador desconhecido: " + str(k))
 				continue
-			if str(k).ends_with("_mult"):
+			if k == "damage_mult":  # 23/12/2026: os bônus de dano das cartas se somam (antes multiplicavam entre si)
+				m[k] = cm[k] if m[k] == 1.0 else m[k] + cm[k] - 1.0
+			elif str(k).ends_with("_mult"):
 				m[k] = m[k] * cm[k]
 			else:
 				m[k] = m[k] + cm[k]
@@ -75,10 +77,21 @@ static func deck_left(owned: Array) -> int:
 		n += copies_left(c, owned)
 	return n
 
-static func _pool(rarity: String, owned: Array, offer: Array) -> Array:
+## Quantas cartas diferentes há na lista.
+static func distinct(owned: Array) -> int:
+	var seen := {}
+	for id in owned:
+		seen[id] = true
+	return seen.size()
+
+static func hand_full(owned: Array) -> bool:
+	return distinct(owned) >= CartasConfig.HAND_LIMIT
+
+## Com a mão cheia (only_new), só entram cartas que o jogador ainda não tem.
+static func _pool(rarity: String, owned: Array, offer: Array, only_new: bool = false) -> Array:
 	var out: Array = []
 	for c in CartasConfig.CARDS:
-		if c["rarity"] == rarity and can_offer(c, owned) and not offer.has(c["id"]):
+		if c["rarity"] == rarity and can_offer(c, owned) and not offer.has(c["id"]) and not (only_new and owned.has(c["id"])):
 			for i in range(copies_left(c, owned)):  # cada cópia no baralho é uma chance
 				out.append(c)
 	return out
@@ -101,8 +114,17 @@ static func draw_offer(owned: Array, grades: Array, rng: SeededRng) -> Array:
 	var m := mastery(grades)
 	var ch := rarity_chances(m)
 	var offer: Array = []
-	var has_pact := rng.next() * 100.0 < CartasConfig.PACT_CHANCE_PERCENT and not _pool("pact", owned, offer).is_empty()
-	var slots: int = CartasConfig.OFFER_SIZE - (1 if has_pact else 0)
+	var full := hand_full(owned)
+	if full:  # mão cheia: até FULL_HAND_UPGRADES melhorias das suas; o resto é carta nova, para troca
+		var ups: Array = []
+		for c in CartasConfig.CARDS:
+			if owned.has(c["id"]) and can_offer(c, owned):
+				ups.append(c["id"])
+		while offer.size() < CartasConfig.FULL_HAND_UPGRADES and not ups.is_empty():
+			offer.append(ups.pop_at(int(floor(rng.next() * ups.size()))))
+	var upgrades := offer.size()
+	var has_pact := rng.next() * 100.0 < CartasConfig.PACT_CHANCE_PERCENT and not _pool("pact", owned, offer, full).is_empty()
+	var slots: int = CartasConfig.OFFER_SIZE - upgrades - (1 if has_pact else 0)
 	for s in range(slots):
 		var got_rare := false
 		for id in offer:
@@ -116,12 +138,12 @@ static func draw_offer(owned: Array, grades: Array, rng: SeededRng) -> Array:
 		# 23/12/2026: sem comum nem rara no baralho, a vaga usa uma Especial (antes a oferta saía vazia)
 		var order: Array = ["special", "rare", "common"] if rarity == "special" else (["rare", "common", "special"] if rarity == "rare" else ["common", "rare", "special"])
 		for rr in order:
-			var c := _pick(_pool(rr, owned, offer), offer, rng)
+			var c := _pick(_pool(rr, owned, offer, full), offer, rng)
 			if not c.is_empty():
 				offer.append(c["id"])
 				break
 	if offer.size() < CartasConfig.OFFER_SIZE:
-		var p := _pick(_pool("pact", owned, offer), offer, rng)
+		var p := _pick(_pool("pact", owned, offer, full), offer, rng)
 		if not p.is_empty():
 			offer.append(p["id"])
 	return offer

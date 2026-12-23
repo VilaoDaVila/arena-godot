@@ -102,17 +102,17 @@ static func expected_levels() -> Array:
 		xp += Progression.xp_for_victory_centi(e, GameConfig.NG_EXPECTED_GRADE)
 	return out
 
-## Valor da tabela na volta n (1 = NG+1); depois do fim, o último.
-static func _by_cycle(table: Array, n: int) -> float:
-	return table[clampi(n, 1, table.size()) - 1]
+## Valor da tabela na volta n (1 = NG+1); depois do fim cresce grow por volta, sem limite.
+static func _by_cycle(table: Array, grow: float, n: int) -> float:
+	return table[clampi(n, 1, table.size()) - 1] * pow(1.0 + grow, maxi(0, n - table.size()))
 
 ## {"hp", "damage"}: multiplicadores do NG+ para a luta de índice i, com o jogador no nível level, na volta n (1 = NG+1).
 ## Não olha a build nem as cartas reais: ficar mais forte que o esperado continua valendo.
 static func ng_plus_factors(i: int, level: int, n: int = 1) -> Dictionary:
 	var ref: int = expected_levels()[i]
 	var st: int = GameConfig.enemies()[i]["stage"]
-	return {"hp": _by_cycle(GameConfig.NG_HP, n) * GameConfig.NG_STAGE_HP[st] * normal_power(level) / normal_power(ref),
-		"damage": _by_cycle(GameConfig.NG_DAMAGE, n) * GameConfig.NG_STAGE_DAMAGE[st] * float(normal_stats(level)["hp"]) / float(normal_stats(ref)["hp"])}
+	return {"hp": _by_cycle(GameConfig.NG_HP, GameConfig.NG_HP_GROW, n) * GameConfig.NG_STAGE_HP[st] * normal_power(level) / normal_power(ref),
+		"damage": _by_cycle(GameConfig.NG_DAMAGE, GameConfig.NG_DAMAGE_GROW, n) * GameConfig.NG_STAGE_DAMAGE[st] * float(normal_stats(level)["hp"]) / float(normal_stats(ref)["hp"])}
 
 func stage_start_index() -> int:
 	var s := stage()

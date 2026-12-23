@@ -50,6 +50,7 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 		"hp": ehp, "max_hp": ehp,
 		"mode": "idle", "timer": GameConfig.START_DELAY,
 		"steps": [], "combo_t": 0.0, "last_combo": -1, "fury": false,
+		"stun_cd": 0.0, "stun_hits": [],  # recarga do atordoamento e dano recente [[idade, dano], ...]
 	}
 
 ## Estado da luta para o save. 23/12/2026: entra a luta inteira (golpes em curso, flechas, rolagem, pulo e recargas),
@@ -58,8 +59,8 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 func snapshot() -> Dictionary:
 	var gulp := 1 if player["drink_t"] > 0.0 else 0  # gole interrompido pela saída: a poção volta
 	var foe := {}
-	for k in ["mode", "timer", "between", "steps", "combo_t", "last_combo", "signature", "fury"]:
-		if enemy.has(k):  # between e signature só existem depois do primeiro padrão
+	for k in ["mode", "timer", "steps", "combo_t", "last_combo", "signature", "fury", "stun_cd", "stun_hits"]:
+		if enemy.has(k):  # signature só existe depois do primeiro padrão
 			foe[k] = enemy[k]
 	var body := {}
 	for k in ["angle", "z", "shoot_cd", "shoot_t", "shot_released", "shots_fired", "counter", "invulnerable", "perfect_guard",
@@ -101,8 +102,11 @@ func _restore_enemy(e: Dictionary) -> void:
 	enemy["combo_t"] = _saved_num(e, "combo_t", 0.0, 0.0)
 	enemy["last_combo"] = int(_saved_num(e, "last_combo", -1.0, -1.0))
 	enemy["steps"] = _saved_attacks(e.get("steps"), STEP_NEEDS)
-	if _is_num(e.get("between")):
-		enemy["between"] = float(e["between"])
+	enemy["stun_cd"] = _saved_num(e, "stun_cd", 0.0, 0.0, GameConfig.STUN_COOLDOWN)
+	enemy["stun_hits"] = []
+	for x in _saved_list(e.get("stun_hits")):
+		if x is Array and x.size() == 2 and _is_num(x[0]) and _is_num(x[1]):
+			enemy["stun_hits"].append([float(x[0]), float(x[1])])
 	if e.has("signature"):
 		enemy["signature"] = _saved_bool(e, "signature")
 
@@ -321,6 +325,8 @@ func _update_arrows(dt: float) -> void:
 				* (1.0 + mods["low_hp_bonus"] / 100.0 if low else 1.0) \
 				* (float(stats.get("crit_mult", 2.0)) if crit else 1.0)
 			enemy["hp"] -= dmg
+			if enemy["mode"] != "recover" and enemy["stun_cd"] <= 0.0:
+				enemy["stun_hits"].append([0.0, dmg])
 			events.append({"type": "enemyHit", "damage": dmg, "weak": weak, "extra": a.get("extra", false), "crit": crit})
 			if mods["lifesteal_flat"] > 0.0 and state == "play":
 				var hb: float = player["hp"]
@@ -331,6 +337,7 @@ func _update_arrows(dt: float) -> void:
 	if not enemy["fury"] and enemy["hp"] <= enemy["max_hp"] * GameConfig.FURY_BELOW_HP_PERCENT / 100.0 and enemy["hp"] > 0.0:
 		enemy["fury"] = true
 		events.append({"type": "fury"})
+	_check_stun()
 	if enemy["hp"] <= 0.0:
 		enemy["hp"] = 0.0
 		state = "win"
@@ -342,11 +349,30 @@ func _update_arrows(dt: float) -> void:
 		arrows = []
 		events.append({"type": "win"})
 
+## Atordoa se o dano dos últimos STUN_WINDOW s chegou ao limite: para o padrão, some com os golpes e abre a guarda.
+func _check_stun() -> void:
+	var total := 0.0
+	for x in enemy["stun_hits"]:
+		total += x[1]
+	var need: float = enemy["max_hp"] * GameConfig.STUN_DAMAGE_PERCENT[enemy_def.get("kind", "boss")] / 100.0
+	if enemy["hp"] <= 0.0 or total < need:
+		return
+	enemy["mode"] = "recover"
+	enemy["timer"] = GameConfig.STUN_TIME
+	enemy["steps"] = []
+	enemy["stun_hits"] = []
+	hazards = []
+	events.append({"type": "stun"})
+
 func _speed() -> float:
 	return GameConfig.FURY_SPEED if enemy["fury"] else 1.0
 
 func _update_enemy(dt: float) -> void:
 	var sp := _speed()
+	enemy["stun_cd"] = maxf(0.0, enemy["stun_cd"] - dt)
+	for x in enemy["stun_hits"]:
+		x[0] += dt
+	enemy["stun_hits"] = enemy["stun_hits"].filter(func(x): return x[0] <= GameConfig.STUN_WINDOW)
 	if enemy["mode"] == "idle":
 		enemy["timer"] -= dt
 		if enemy["timer"] <= 0.0:
@@ -356,12 +382,10 @@ func _update_enemy(dt: float) -> void:
 		while not enemy["steps"].is_empty() and enemy["steps"][0]["at"] * sp <= enemy["combo_t"]:
 			spawn_hazard(enemy["steps"].pop_front())
 		if enemy["steps"].is_empty() and hazards.is_empty():
-			enemy["mode"] = "recover"
-			enemy["timer"] = GameConfig.RECOVER_TIME_FURY if enemy["fury"] else GameConfig.RECOVER_TIME
+			enemy["mode"] = "idle"
+			enemy["timer"] = GameConfig.BOSS_PAUSE * sp
 			if enemy_def.get("kind", "") == "mob":
-				var rest := maxf(0.0, GameConfig.MOB_ATTACK_INTERVAL * sp - enemy["combo_t"])
-				enemy["timer"] = maxf(GameConfig.MOB_MIN_RECOVER, rest * GameConfig.MOB_RECOVER_SHARE)
-				enemy["between"] = maxf(GameConfig.MOB_MIN_BETWEEN, rest * (1.0 - GameConfig.MOB_RECOVER_SHARE))
+				enemy["timer"] = maxf(GameConfig.MOB_MIN_PAUSE * sp, GameConfig.MOB_ATTACK_INTERVAL * sp - enemy["combo_t"])
 			var regen := _trait("regen_percent")
 			if regen > 0.0:
 				_heal_enemy(enemy["max_hp"] * regen / 100.0)
@@ -369,7 +393,8 @@ func _update_enemy(dt: float) -> void:
 		enemy["timer"] -= dt
 		if enemy["timer"] <= 0.0:
 			enemy["mode"] = "idle"
-			enemy["timer"] = enemy.get("between", GameConfig.BETWEEN_COMBOS * sp)
+			enemy["timer"] = GameConfig.MOB_MIN_PAUSE * sp
+			enemy["stun_cd"] = GameConfig.STUN_COOLDOWN
 
 func _rand_range(a: float, b: float) -> float:
 	return a + rng.next() * (b - a)
@@ -510,8 +535,11 @@ func spawn_hazard(s: Dictionary) -> Dictionary:
 	var tel_base: float = s.get("telegraph", 0.0)
 	if tel_base == 0.0:
 		tel_base = GameConfig.TELEGRAPH[kind]
-	var h := {"kind": kind, "age": 0.0, "telegraph": tel_base * sp, "done": false, "angle": 0.0, "width": 0.0,
-		"radius": 0.0, "start": 0.0, "dir": 1, "sig": bool(enemy.get("signature", false))}
+	var tel := tel_base * sp
+	if enemy["fury"]:
+		tel = maxf(tel, minf(tel_base, GameConfig.FURY_MIN_TELEGRAPH))
+	var h := {"kind": kind, "age": 0.0, "telegraph": tel, "done": false, "angle": 0.0, "width": 0.0,
+		"radius": 0.0, "start": 0.0, "dir": 1, "sig": bool(enemy.get("signature", false)), "combo": float(enemy["last_combo"])}
 	var pa: float = player["angle"]
 	if kind == "beam":
 		h["angle"] = pa + float(s.get("offset", 0.0)) if s.get("track", false) else s["angle"]
@@ -592,6 +620,22 @@ func perfect_window() -> Array:
 	var half: float = (GameConfig.PERFECT_MAX - GameConfig.PERFECT_MIN) / 2.0 * mods["perfect_window_mult"]
 	return [maxf(-1e-9, mid - half), minf(GameConfig.ROLL_DURATION + 1e-9, mid + half)]
 
+## Mob: tabela por padrão e tipo de ataque. Chefe: faixas normal / forte (assinatura) / especial.
+func _hit_damage(h: Dictionary) -> float:
+	var table: Dictionary = enemy_def["damage"]
+	if enemy_def["kind"] == "mob":
+		var key := "%d:%s" % [int(h.get("combo", -1)), h["kind"]]
+		if table.has(key):
+			return float(table[key])
+		var sum := 0.0  # golpe solto (testes, saves antigos): a média do mob
+		for k in table:
+			sum += float(table[k])
+		return roundf(sum / table.size())
+	var tier: String = GameConfig.HAZARD_TIER[h["kind"]]
+	if h.get("sig", false) and tier == "normal":
+		tier = GameConfig.SIGNATURE_TIER
+	return float(table[tier])
+
 func _damage_player(h: Dictionary) -> void:
 	var p := player
 	if p["invulnerable"] > 0.0 or p["perfect_guard"] > 0.0:  # imunidade após dano ou após PERFEITO
@@ -601,12 +645,7 @@ func _damage_player(h: Dictionary) -> void:
 		p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
 		events.append({"type": "shieldBlock", "kind": h["kind"]})
 		return
-	var tier: String = GameConfig.HAZARD_TIER[h["kind"]]
-	if h.get("sig", false) and tier == "normal":
-		tier = GameConfig.SIGNATURE_TIER
-	if enemy_def["kind"] == "mob":
-		tier = GameConfig.MOB_TIER[tier]
-	var dmg: float = float(enemy_def["damage"][tier]) * mods["damage_taken_mult"]
+	var dmg: float = _hit_damage(h) * mods["damage_taken_mult"]
 	p["hits_taken"] += 1
 	p["hp"] -= dmg
 	p["invulnerable"] = GameConfig.INVULN_AFTER_HIT

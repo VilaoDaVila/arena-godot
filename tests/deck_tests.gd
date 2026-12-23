@@ -84,13 +84,13 @@ func _test_draw() -> void:
 		var deck := _maxed(["special"]) + _maxed(["common", "rare", "pact"])  # as 99 cópias
 		var pick := SeededRng.new(sd + 50000)
 		var owned: Array = []
-		for i in range(sd % 80):
+		for i in range(sd % 6):
 			owned.append(deck.pop_at(int(pick.next() * deck.size())))
 		var normal := {}
 		for id in deck:
 			if CartasConfig.by_id(id)["rarity"] in ["common", "rare"]:
 				normal[id] = true
-		if normal.size() < 3:
+		if normal.size() < 3 or Cartas.hand_full(owned):  # mão cheia: sorteio novo, testado no JS e no golden
 			continue
 		compared += 1
 		var g: Array = [[], ["C"], ["B", "A"], ["S"]][sd % 4]

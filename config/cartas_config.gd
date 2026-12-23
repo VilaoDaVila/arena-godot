@@ -11,6 +11,10 @@ extends RefCounted
 ## a 2ª e a 3ª cópia são melhorias da mesma carta (níveis II e III). "up_texts": texto nos níveis II e III.
 ## "up_mods": efeito TOTAL nos níveis II e III (sem ele, o efeito da carta soma a cada cópia).
 const COPIES_PER_CARD := 3
+# 23/12/2026 (pedido do usuário): no máximo HAND_LIMIT cartas diferentes. Com a mão cheia a oferta traz até
+# FULL_HAND_UPGRADES melhorias das suas cartas, e o resto são cartas novas: pegar uma tira outra, e a nova entra no nível I.
+const HAND_LIMIT := 6
+const FULL_HAND_UPGRADES := 2
 const LEVEL_NAMES := ["I", "II", "III"]
 
 const POINTS_PER_LEVEL := 1  # 14/12/2026 (antes 2 nos níveis pares)
@@ -36,8 +40,8 @@ const RARITY_NAMES := {"common": "Comum", "rare": "Rara", "special": "Especial",
 const CARDS := [
 	{"id": "treino", "name": "Treino", "category": "atributos", "rarity": "common", "text": "+4 pontos de atributo livres", "unspent": 4,
 		"up_texts": ["+4 pontos de atributo livres (8 no total)", "+4 pontos de atributo livres (12 no total)"]},
-	{"id": "corpo_forte", "name": "Corpo Forte", "category": "atributos", "rarity": "common", "text": "+3 Vitalidade (+90 HP)", "points": {"vit": 3},
-		"up_texts": ["+6 Vitalidade (+180 HP)", "+9 Vitalidade (+270 HP)"]},
+	{"id": "corpo_forte", "name": "Corpo Forte", "category": "atributos", "rarity": "common", "text": "+2 Vitalidade (+80 HP)", "points": {"vit": 2},
+		"up_texts": ["+4 Vitalidade (+160 HP)", "+6 Vitalidade (+240 HP)"]},
 	{"id": "pulmao_ferro", "name": "Pulmão de Ferro", "category": "atributos", "rarity": "common", "text": "+6 Vigor (+150 de estamina)", "points": {"vig": 6},
 		"up_texts": ["+12 Vigor (+300 de estamina)", "+18 Vigor (+450 de estamina)"]},
 	{"id": "braco_firme", "name": "Braço Firme", "category": "atributos", "rarity": "common", "text": "+4 Força (+18% de dano)", "points": {"str": 4},
@@ -48,14 +52,14 @@ const CARDS := [
 		"up_texts": ["+4 Crítico (+24% de chance)", "+6 Crítico (+36% de chance)"]},
 	{"id": "equilibrio", "name": "Equilíbrio", "category": "atributos", "rarity": "common", "text": "+2 em Vitalidade, Vigor, Força e Destreza", "points": {"vit": 2, "vig": 2, "str": 2, "dex": 2},
 		"up_texts": ["+4 em Vitalidade, Vigor, Força e Destreza", "+6 em Vitalidade, Vigor, Força e Destreza"]},
-	{"id": "ponta_afiada", "name": "Ponta Afiada", "category": "ataque", "rarity": "common", "text": "+12% de dano das flechas", "mods": {"damage_mult": 1.12},
+	{"id": "ponta_afiada", "name": "Ponta Afiada", "category": "ataque", "rarity": "common", "text": "+12% de dano das flechas", "mods": {"damage_mult": 1.12}, "up_mods": [{"damage_mult": 1.25}, {"damage_mult": 1.4}],
 		"up_texts": ["+25% de dano das flechas", "+40% de dano das flechas"]},
 	{"id": "corda_leve", "name": "Corda Leve", "category": "ataque", "rarity": "common", "text": "Atirar custa 70 de estamina em vez de 100", "mods": {"shoot_cost_add": -30.0},
 		"up_texts": ["Atirar custa 40 de estamina em vez de 100", "Atirar custa 10 de estamina em vez de 100"]},
 	{"id": "misericordia", "name": "Misericórdia", "category": "ataque", "rarity": "common", "text": "+40% de dano em inimigo abaixo de 30% da vida", "mods": {"low_hp_bonus": 40.0},
 		"up_texts": ["+80% de dano em inimigo abaixo de 30% da vida", "+120% de dano em inimigo abaixo de 30% da vida"]},
-	{"id": "carrasco", "name": "Carrasco", "category": "ataque", "rarity": "rare", "text": "Dano no inimigo cansado passa de x2,33 para x3", "mods": {"recover_mult_add": 3.0 - 7.0 / 3.0},
-		"up_texts": ["Dano no inimigo cansado passa de x2,33 para x3,5", "Dano no inimigo cansado passa de x2,33 para x4"], "up_mods": [{"recover_mult_add": 3.5 - 7.0 / 3.0}, {"recover_mult_add": 4.0 - 7.0 / 3.0}]},
+	{"id": "carrasco", "name": "Carrasco", "category": "ataque", "rarity": "rare", "text": "Dano no inimigo atordoado passa de x2,33 para x3", "mods": {"recover_mult_add": 3.0 - 7.0 / 3.0},
+		"up_texts": ["Dano no inimigo atordoado passa de x2,33 para x3,5", "Dano no inimigo atordoado passa de x2,33 para x4"], "up_mods": [{"recover_mult_add": 3.5 - 7.0 / 3.0}, {"recover_mult_add": 4.0 - 7.0 / 3.0}]},
 	{"id": "flecha_dupla", "name": "Flecha Dupla", "category": "ataque", "rarity": "rare", "text": "A cada 3 tiros, sai uma 2ª flecha com 50% do dano", "mods": {"double_shot": 3.0},
 		"up_texts": ["A cada 2 tiros, sai uma 2ª flecha com 50% do dano", "Todo tiro solta uma 2ª flecha com 50% do dano"], "up_mods": [{"double_shot": 2.0}, {"double_shot": 1.0}]},
 	{"id": "olho_atento", "name": "Olho Atento", "category": "ataque", "rarity": "common", "text": "+12% de chance de crítico", "mods": {"crit_add": 12.0},
@@ -78,8 +82,8 @@ const CARDS := [
 		"up_texts": ["Anula o primeiro golpe de cada batalha; +60 de HP máximo", "Anula o primeiro golpe de cada batalha; +120 de HP máximo"], "up_mods": [{"shield": 1.0, "hp_flat": 60.0}, {"shield": 1.0, "hp_flat": 120.0}]},
 	{"id": "pe_leve", "name": "Pé Leve", "category": "defesa", "rarity": "rare", "text": "A rolagem inteira vale como PERFEITO e devolve 175 de estamina", "mods": {"perfect_window_mult": 1.5, "perfect_refund_add": 50.0},
 		"up_texts": ["A rolagem inteira vale como PERFEITO e devolve 250 de estamina", "A rolagem inteira vale como PERFEITO e devolve 325 de estamina"], "up_mods": [{"perfect_window_mult": 1.5, "perfect_refund_add": 125.0}, {"perfect_window_mult": 1.5, "perfect_refund_add": 200.0}]},
-	{"id": "sanguessuga", "name": "Sanguessuga", "category": "defesa", "rarity": "rare", "text": "Cada flecha que acerta cura 5 HP", "mods": {"lifesteal_flat": 5.0},
-		"up_texts": ["Cada flecha que acerta cura 9 HP", "Cada flecha que acerta cura 16 HP"], "up_mods": [{"lifesteal_flat": 9.0}, {"lifesteal_flat": 16.0}]},
+	{"id": "sanguessuga", "name": "Sanguessuga", "category": "defesa", "rarity": "rare", "text": "Cada flecha que acerta cura 4 HP", "mods": {"lifesteal_flat": 4.0},
+		"up_texts": ["Cada flecha que acerta cura 7 HP", "Cada flecha que acerta cura 10 HP"], "up_mods": [{"lifesteal_flat": 7.0}, {"lifesteal_flat": 10.0}]},
 	{"id": "terceiro_frasco", "name": "Terceiro Frasco", "category": "especial", "rarity": "special", "text": "+1 poção no frasco", "mods": {"potions_add": 1.0},
 		"up_texts": ["+2 poções no frasco", "+3 poções no frasco"], "up_mods": [{"potions_add": 2.0}, {"potions_add": 3.0}]},
 	{"id": "brasa_eterna", "name": "Brasa que Não Apaga", "category": "especial", "rarity": "special", "text": "Uma vez por estágio, ao morrer, volta com 30% da vida", "mods": {"revive": 1.0},
