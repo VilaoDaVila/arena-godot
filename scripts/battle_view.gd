@@ -649,12 +649,14 @@ func _draw_title() -> void:
 		draw_line(f, f + Vector2(-5, -1), UIStyle.BLOOD_HI, 2.0)
 		draw_line(f, f + Vector2(1, 5), UIStyle.BLOOD_HI, 2.0)
 	# título
-	UIStyle.text(self, "ARENA", CX + 2, 182, 60, Color(0, 0, 0, 0.6), 0, "title")
-	UIStyle.text(self, "ARENA", CX, 180, 60, UIStyle.GOLD, 0, "title", 2, Color("#3a2a12"))
-	UIStyle.text(self, "SEM NOME", CX, 214, 21, UIStyle.BLOOD_HI, 0, "head", 4)
-	var sw := UIStyle.text_width("SEM NOME", 21, "head") / 2.0
+	# (o nome vem de application/config/name; encolhe se não couber)
+	var game_name := str(ProjectSettings.get_setting("application/config/name")).to_upper()
+	var fs := mini(60, int(60.0 * 316.0 / UIStyle.text_width(game_name, 60, "title")))
+	UIStyle.text(self, game_name, CX + 2, 182, fs, Color(0, 0, 0, 0.6), 0, "title")
+	UIStyle.text(self, game_name, CX, 180, fs, UIStyle.GOLD, 0, "title", 2, Color("#3a2a12"))
+	UIStyle.diamond(self, Vector2(CX, 207), 4.0, UIStyle.BLOOD_HI)
 	for d in [-1.0, 1.0]:
-		var x0: float = CX + d * (sw + 10.0)
+		var x0: float = CX + d * 14.0
 		draw_line(Vector2(x0, 207), Vector2(x0 + d * 70.0, 207), UIStyle.BRONZE, 1.0)
 		UIStyle.diamond(self, Vector2(x0 + d * 74.0, 207), 3.0, UIStyle.BRONZE)
 	# progresso da campanha
