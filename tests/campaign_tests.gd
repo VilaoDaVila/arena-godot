@@ -53,8 +53,8 @@ func _expected_number(c: Dictionary, lv: int, m: Dictionary) -> String:
 		"flecha_dupla": return "Todo tiro" if m["double_shot"] == 1.0 else "cada %d tiros" % m["double_shot"]
 		"ponta_serrilhada": return "triplo" if lv == 1 else "x" + str(GameConfig.CRIT_DAMAGE_MULT + m["crit_damage_add"]).trim_suffix(".0").replace(".", ",")
 		"contra_ataque": return "+" + _pct(m["counter_bonus"])
-		"fonte_viva": return "1 estágio" if lv == 1 else "cura %s a mais" % _pct(m["potion_heal_add"])
-		"escudo_cinzas": return "primeiro golpe de cada luta" if lv == 1 else "+%d de HP" % m["hp_flat"]
+		"fonte_viva": return "1 batalha" if lv == 1 else "cura %s a mais" % _pct(m["potion_heal_add"])
+		"escudo_cinzas": return "primeiro golpe de cada batalha" if lv == 1 else "+%d de HP" % m["hp_flat"]
 		"pe_leve": return "devolve %d " % (GameConfig.PERFECT_REFUND + m["perfect_refund_add"])
 		"sanguessuga": return "cura %d " % m["lifesteal_flat"]
 		"terceiro_frasco": return "+%d po" % m["potions_add"]

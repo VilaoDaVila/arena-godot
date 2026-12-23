@@ -1,7 +1,7 @@
 class_name CartasConfig
 extends RefCounted
 ## Cartas (aprovado em 13/12/2026). Espelha config/cards.js (a referência com testes).
-## 14/12/2026: cada nível dá 1 ponto (máximo 30); a carta sai depois dos estágios 1 e 4 de cada nível
+## 14/12/2026: cada nível dá 1 ponto (máximo 30); a carta sai depois das batalhas 1 e 4 de cada estágio
 ## (GameConfig.CARD_AFTER_BATTLES), 6 no jogo todo. A raridade usa a maestria média de todas as notas.
 ## As cartas ficam ao morrer. Números PROVISÓRIOS.
 ## Efeitos: "points" (pontos presos), "unspent" (pontos livres), "mods" (combate).
@@ -72,10 +72,10 @@ const CARDS := [
 		"up_texts": ["A poção cura 60% em vez de 40%", "A poção cura 70% em vez de 40%"]},
 	{"id": "folego_brasa", "name": "Fôlego de Brasa", "category": "defesa", "rarity": "common", "text": "A estamina recupera 20% mais rápido", "mods": {"stamina_regen_mult": 1.2},
 		"up_texts": ["A estamina recupera 44% mais rápido", "A estamina recupera 73% mais rápido"]},
-	{"id": "fonte_viva", "name": "Fonte Viva", "category": "defesa", "rarity": "rare", "text": "A poção usada volta depois de 1 estágio (em vez de 2)", "mods": {"potion_recharge_add": -1.0},
-		"up_texts": ["A poção usada volta depois de 1 estágio e cura 10% a mais", "A poção usada volta depois de 1 estágio e cura 20% a mais"], "up_mods": [{"potion_recharge_add": -1.0, "potion_heal_add": 10.0}, {"potion_recharge_add": -1.0, "potion_heal_add": 20.0}]},
-	{"id": "escudo_cinzas", "name": "Escudo de Cinzas", "category": "defesa", "rarity": "special", "text": "Anula o primeiro golpe de cada luta", "mods": {"shield": 1.0},
-		"up_texts": ["Anula o primeiro golpe de cada luta; +60 de HP máximo", "Anula o primeiro golpe de cada luta; +120 de HP máximo"], "up_mods": [{"shield": 1.0, "hp_flat": 60.0}, {"shield": 1.0, "hp_flat": 120.0}]},
+	{"id": "fonte_viva", "name": "Fonte Viva", "category": "defesa", "rarity": "rare", "text": "A poção usada volta depois de 1 batalha (em vez de 2)", "mods": {"potion_recharge_add": -1.0},
+		"up_texts": ["A poção usada volta depois de 1 batalha e cura 10% a mais", "A poção usada volta depois de 1 batalha e cura 20% a mais"], "up_mods": [{"potion_recharge_add": -1.0, "potion_heal_add": 10.0}, {"potion_recharge_add": -1.0, "potion_heal_add": 20.0}]},
+	{"id": "escudo_cinzas", "name": "Escudo de Cinzas", "category": "defesa", "rarity": "special", "text": "Anula o primeiro golpe de cada batalha", "mods": {"shield": 1.0},
+		"up_texts": ["Anula o primeiro golpe de cada batalha; +60 de HP máximo", "Anula o primeiro golpe de cada batalha; +120 de HP máximo"], "up_mods": [{"shield": 1.0, "hp_flat": 60.0}, {"shield": 1.0, "hp_flat": 120.0}]},
 	{"id": "pe_leve", "name": "Pé Leve", "category": "defesa", "rarity": "rare", "text": "A rolagem inteira vale como PERFEITO e devolve 175 de estamina", "mods": {"perfect_window_mult": 1.5, "perfect_refund_add": 50.0},
 		"up_texts": ["A rolagem inteira vale como PERFEITO e devolve 250 de estamina", "A rolagem inteira vale como PERFEITO e devolve 325 de estamina"], "up_mods": [{"perfect_window_mult": 1.5, "perfect_refund_add": 125.0}, {"perfect_window_mult": 1.5, "perfect_refund_add": 200.0}]},
 	{"id": "sanguessuga", "name": "Sanguessuga", "category": "defesa", "rarity": "rare", "text": "Cada flecha que acerta cura 5 HP", "mods": {"lifesteal_flat": 5.0},

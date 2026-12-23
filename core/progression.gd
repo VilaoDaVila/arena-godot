@@ -2,7 +2,7 @@ class_name Progression
 extends RefCounted
 ## XP, níveis, pontos e cartas. Sem UI. Porta de core/progression.js.
 ## 14/12/2026: cada nível dá 1 ponto (máximo 30). A escolha de carta vem da campanha (grant_card),
-## depois dos estágios 1 e 4 de cada nível. Maestria média = média da última nota de cada estágio.
+## depois das batalhas 1 e 4 de cada estágio. Maestria média = média da última nota de cada estágio.
 ## A nota (C/B/A/S) chega pronta; o cálculo dela é decisão pendente.
 
 var xp_centi: int = 0

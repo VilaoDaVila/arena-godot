@@ -319,7 +319,7 @@ func _build_pause_panel() -> void:
 	home.custom_minimum_size = Vector2(200, 46)
 	home.pressed.connect(func(): title_requested.emit())
 	box.add_child(home)
-	var warn := _label("A luta fica salva e continua de onde parou.", 12, COL_DIM)
+	var warn := _label("A batalha fica salva e continua de onde parou.", 12, COL_DIM)
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(warn)
@@ -496,15 +496,15 @@ func _refresh() -> void:
 	_owned.visible = p.pending_cards > 0
 	if p.pending_cards > 0:
 		_owned.text = "Carta para escolher: toque em VOLTAR e em ATRIBUTOS." if _editable \
-			else "Carta pendente: você escolhe depois da luta."
+			else "Carta pendente: você escolhe depois desta batalha."
 
 	var has_draft: bool = _draft["vit"] + _draft["vig"] + _draft["str"] + _draft["dex"] + _draft["cri"] > 0
 	_confirm.visible = _editable
 	_confirm.disabled = not has_draft
 	if not _editable:
-		_note.text = "Durante a luta só dá para ver. Distribua os pontos entre as batalhas."
+		_note.text = "Durante a batalha só dá para ver. Distribua os pontos entre as batalhas."
 	elif has_draft:
-		_note.text = "Toque em Confirmar para aplicar. Vale a partir da próxima luta."
+		_note.text = "Toque em Confirmar para aplicar. Vale a partir da próxima batalha."
 	else:
 		_note.text = ""
 
@@ -567,7 +567,7 @@ func open_owned(prog: Progression) -> void:
 		_owned_box.remove_child(c)
 		c.queue_free()
 	var ids := _owned_ids(prog)
-	_owned_sub.text = "Você ainda não tem cartas. Elas aparecem depois dos estágios 1 e 4 de cada nível." if ids.is_empty() \
+	_owned_sub.text = "Você ainda não tem cartas. Elas aparecem depois das batalhas 1 e 4 de cada estágio." if ids.is_empty() \
 		else "Se uma carta aparecer de novo na escolha, ela melhora até o nível III."
 	for id in ids:
 		_owned_box.add_child(_owned_card(CartasConfig.by_id(id), CartasConfig.level_of(id, prog.cards)))
@@ -639,7 +639,7 @@ func _build_cards_panel() -> void:
 static func mastery_letter(m: float) -> String:
 	return ["C", "B", "A", "S"][clampi(int(roundf(m)), 0, 3)]
 
-## Abre a escolha de carta (depois dos estágios 1 e 4 de cada nível). Depois da escolha abre os pontos, se houver.
+## Abre a escolha de carta (depois das batalhas 1 e 4 de cada estágio). Depois da escolha abre os pontos, se houver.
 func open_cards(prog: Progression) -> void:
 	_prog = prog
 	_points_panel.visible = false

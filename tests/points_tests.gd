@@ -47,7 +47,7 @@ func _check_read_only(label: String) -> void:
 	_press()
 	_eq(label + ": abre os atributos, não a carta", [menu._points_panel.visible, menu._cards_panel.visible], [true, false])
 	_eq(label + ": sem + / − / CONFIRMAR", [menu._rows["vit"]["plus"].visible, menu._rows["vit"]["minus"].visible, menu._confirm.visible], [false, false, false])
-	_eq(label + ": aviso", [menu._note.is_visible_in_tree(), menu._note.text], [true, "Durante a luta só dá para ver. Distribua os pontos entre as batalhas."])
+	_eq(label + ": aviso", [menu._note.is_visible_in_tree(), menu._note.text], [true, "Durante a batalha só dá para ver. Distribua os pontos entre as batalhas."])
 	for k in p.points:
 		menu._rows[k]["plus"].pressed.emit()
 		menu._change(k, 1)
@@ -65,7 +65,7 @@ func _check_card_text(label: String) -> void:
 	var pending: bool = main.campaign.progression.pending_cards > 0
 	_eq(label + ": linha da carta", menu._owned.visible, pending)
 	if pending:
-		_eq(label + ": texto da carta", menu._owned.text, "Carta pendente: você escolhe depois da luta.")
+		_eq(label + ": texto da carta", menu._owned.text, "Carta pendente: você escolhe depois desta batalha.")
 
 ## Sem luta: distribui 1 ponto pelos botões de verdade.
 func _check_editable(label: String) -> void:
