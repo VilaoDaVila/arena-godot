@@ -21,13 +21,13 @@ const BASE_STAMINA := 500
 const BASE_DAMAGE := 35.0  # documento: 100; 35 por pedido do usuário (13/12/2026)
 # 14/12/2026: 1 ponto por nível até o 30, então cada ponto vale mais ou menos metade (antes 30 / 25 / 7% / 13%).
 const VIT_HP := 30  # 22/12/2026 (era 15): com o dano maior, investir em vida precisa valer a pena
-const VIG_STAMINA := 13
-const STR_DAMAGE_PERCENT := 3.5
+const VIG_STAMINA := 25  # 22/12/2026 (era 13); também acelera a recuperação, que acompanha a estamina máxima
+const STR_DAMAGE_PERCENT := 4.5  # 22/12/2026 (era 3,5)
 const POINTS_PER_LEVEL := 1
 # Velocidade de ataque (flechas/s): base 0,7, só a Destreza aumenta, máximo 1,7 (confirmados).
 # Destreza: +13% da base por ponto (PROVISÓRIO); 11 pontos chegam a 1,7.
 const APS_BASE := 0.7
-const DEX_APS_PERCENT := 9.0
+const DEX_APS_PERCENT := 11.0  # 22/12/2026 (era 9)
 const APS_MAX := 2.0  # 14/12/2026 (pedido do usuário), era 1,5
 # Crítico (14/12/2026): novo atributo. 5% + 6% por ponto, máximo 65%; o crítico causa o dobro do dano.
 const CRIT_BASE_PERCENT := 5.0
@@ -64,7 +64,7 @@ const BOSSES := {
 const MOB_HP_MULTIPLIER := 1  # o usuário preferiu reduzir o dano do jogador
 const BOSS_HP_MULTIPLIER := 0.6  # chefes com 60% do HP do documento (13/12/2026)
 # Cartas (13/12/2026): vida dos inimigos dos estágios 2 e 3 sobe (mobs e chefes). Espelha STAGE_HP_MULTIPLIER.
-const STAGE_HP_MULTIPLIER := {1: 1.0, 2: 1.15, 3: 1.25}
+const STAGE_HP_MULTIPLIER := {1: 1.0, 2: 1.2, 3: 1.35}  # 22/12/2026 (era 1,15 / 1,25): compensa as builds que melhoraram
 
 ## Dano de um mob (i = 0 a 4 dentro do nível): tabela x MOB_DAMAGE_RAMP, de 5 em 5.
 static func mob_damage(stage: int, i: int) -> Dictionary:
@@ -112,10 +112,10 @@ const SHOOT_DURATION := 0.4
 const SHOOT_RELEASE_AT := 0.2
 const ARROW_FLIGHT := 0.4
 const SHOOT_COST := 100.0
-const SHOOT_REGEN_DELAY := 0.7
+const SHOOT_REGEN_DELAY := 0.35  # 22/12/2026 (era 0,7): a estamina nunca voltava entre tiros rápidos e anulava a Destreza
 const DRINK_DURATION := 1.0
 const DRINK_REGEN_DELAY := 0.4
-const STAMINA_REGEN := 225.0  # estamina por segundo
+const STAMINA_REGEN := 170.0  # por segundo com a estamina base; cresce com a estamina máxima (22/12/2026, era 225 fixo)
 const INPUT_BUFFER := 0.3
 const POTIONS_PER_BATTLE := 2  # poções no frasco
 # 14/12/2026: a poção usada só volta depois de 2 estágios inteiros (usou no 1, volta no 4). Fonte Viva tira 1.
@@ -182,9 +182,17 @@ const GRADE_MAX_PENALTY := {"S": 0, "A": 1, "B": 3}  # 14/12/2026 (antes A 2, B 
 const GRADE_S_MIN_PERFECTS := 1  # S também exige pelo menos 1 PERFEITO na luta
 # NG+ (20/12/2026, "Jeito 2"; espelha newGamePlus em config/campaign.js). Depois de zerar, a campanha
 # recomeça com nível, XP, pontos e cartas; notas e "já vencido" zeram. O inimigo segue o NÍVEL do jogador:
-# vida x NG_HP_ABOVE x (poder do jogador normal do seu nível / do nível esperado daquela luta),
-# dano x NG_DAMAGE_ABOVE x (vida do normal do seu nível / do nível esperado). Normal = NG_NORMAL_SHARE, sem cartas.
-const NG_HP_ABOVE := 1.5
-const NG_DAMAGE_ABOVE := 1.25
+# vida x NG_HP x NG_STAGE_HP x (poder do jogador normal do seu nível / do nível esperado daquela luta),
+# dano x NG_DAMAGE x NG_STAGE_DAMAGE x (vida do normal do seu nível / do nível esperado). Normal = NG_NORMAL_SHARE, sem cartas.
+# 22/12/2026: cresce a cada volta e conta as cartas (antes NG+2 em diante era igual ao NG+1).
+# As tabelas por volta já contam as 6 cartas ganhas em cada uma (medido por simulação com 8 builds; se as cartas ou os
+# atributos mudarem, medir de novo). Índice 0 = NG+1; depois do fim da tabela vale o último valor.
+const NG_HP := [1.2, 1.75, 2.4, 3.8, 6.0, 8.5, 12.5, 18.0, 26.0, 37.0, 50.0, 67.0, 100.0, 150.0, 190.0, 230.0]
+const NG_DAMAGE := [1.75, 2.2, 2.6, 3.0, 3.4, 3.7, 4.0, 4.3, 4.6]  # sobe devagar: alto demais, todo golpe bate no NG_MAX_HIT e fica igual
+# Ajuste por nível do jogo: o I e o II ficavam fáceis demais para quem já volta com cartas.
+const NG_STAGE_HP := {1: 1.3, 2: 1.2, 3: 1.05}
+const NG_STAGE_DAMAGE := {1: 1.2, 2: 1.1, 3: 1.0}
+# Maior golpe possível no NG+, em parte da vida do jogador normal do nível: com a vida cheia ele nunca morre de um golpe só.
+const NG_MAX_HIT := {"mob": 0.9, "boss": 0.99}
 const NG_EXPECTED_GRADE := "B"
 const NG_NORMAL_SHARE := {"vit": 7, "vig": 4, "str": 6, "dex": 7, "cri": 5}

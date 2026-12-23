@@ -32,14 +32,16 @@ func _pct(x: float) -> String:
 
 ## O número que o texto da carta tem que mostrar, calculado a partir do efeito real.
 func _expected_number(c: Dictionary, lv: int, m: Dictionary) -> String:
+	var pts: Dictionary = c.get("points", {})
+	var n: int = int(pts.values()[0]) * lv if not pts.is_empty() else 0
 	match c["id"]:
 		"treino": return "+4" if lv == 1 else "(%d no total)" % (4 * lv)
-		"corpo_forte": return "+%d Vitalidade (+%d HP)" % [6 * lv, 6 * lv * GameConfig.VIT_HP]
-		"pulmao_ferro": return "+%d Vigor (+%d de" % [6 * lv, 6 * lv * GameConfig.VIG_STAMINA]
-		"braco_firme": return "+%d Força (+%s" % [6 * lv, _pct(6 * lv * GameConfig.STR_DAMAGE_PERCENT)]
-		"olho_rapido": return "+%d Destreza (+%s" % [3 * lv, _pct(3 * lv * GameConfig.DEX_APS_PERCENT)]
-		"instinto": return "+%d Crítico (+%s" % [2 * lv, _pct(2 * lv * GameConfig.CRI_CRIT_PERCENT)]
-		"equilibrio": return "+%d em" % (2 * lv)
+		"corpo_forte": return "+%d Vitalidade (+%d HP)" % [n, n * GameConfig.VIT_HP]
+		"pulmao_ferro": return "+%d Vigor (+%d de" % [n, n * GameConfig.VIG_STAMINA]
+		"braco_firme": return "+%d Força (+%s" % [n, _pct(n * GameConfig.STR_DAMAGE_PERCENT)]
+		"olho_rapido": return "+%d Destreza (+%s" % [n, _pct(n * GameConfig.DEX_APS_PERCENT)]
+		"instinto": return "+%d Crítico (+%s" % [n, _pct(n * GameConfig.CRI_CRIT_PERCENT)]
+		"equilibrio": return "+%d em" % n
 		"corda_leve": return "custa %d " % (GameConfig.SHOOT_COST + m["shoot_cost_add"])
 		"misericordia": return "+" + _pct(m["low_hp_bonus"])
 		"olho_atento", "olho_falcao": return "+" + _pct(m["crit_add"])
@@ -52,7 +54,7 @@ func _expected_number(c: Dictionary, lv: int, m: Dictionary) -> String:
 		"ponta_serrilhada": return "triplo" if lv == 1 else "x" + str(GameConfig.CRIT_DAMAGE_MULT + m["crit_damage_add"]).trim_suffix(".0").replace(".", ",")
 		"contra_ataque": return "+" + _pct(m["counter_bonus"])
 		"fonte_viva": return "1 estágio" if lv == 1 else "cura %s a mais" % _pct(m["potion_heal_add"])
-		"escudo_cinzas": return "primeiro golpe" if lv == 1 else "%d primeiros" % m["shield"]
+		"escudo_cinzas": return "primeiro golpe de cada luta" if lv == 1 else "+%d de HP" % m["hp_flat"]
 		"pe_leve": return "devolve %d " % (GameConfig.PERFECT_REFUND + m["perfect_refund_add"])
 		"sanguessuga": return "cura %d " % m["lifesteal_flat"]
 		"terceiro_frasco": return "+%d po" % m["potions_add"]
@@ -85,6 +87,7 @@ func _test_card_levels() -> void:
 				_eq("efeito total %s %d" % [id, lv], Cartas.combine_mods(rep), full)
 	_eq("mais de 3 iguais = nível III", Cartas.combine_mods(["ponta_afiada", "ponta_afiada", "ponta_afiada", "ponta_afiada"]),
 		Cartas.combine_mods(["ponta_afiada", "ponta_afiada", "ponta_afiada"]))
+	_eq("Escudo III: 1 golpe", Cartas.combine_mods(["escudo_cinzas", "escudo_cinzas", "escudo_cinzas"])["shield"], 1.0)
 	_eq("nome II", CartasConfig.name_at(CartasConfig.by_id("carrasco"), 2), "Carrasco II")
 	_eq("teto do Olho do Falcão III", Stats.compute({"cri": 20}, 0, Cartas.combine_mods(["olho_falcao", "olho_falcao", "olho_falcao"]))["crit"], 85.0)
 	# escolher a mesma carta 3 vezes: os pontos somam e ela sai do baralho
@@ -93,13 +96,98 @@ func _test_card_levels() -> void:
 		p.grant_card()
 		p.card_offer = ["corpo_forte", "treino", "carrasco"]
 		_eq("escolhe Corpo Forte %d" % (i + 1), p.pick_card("corpo_forte"), true)
-	_eq("Corpo Forte III: HP", p.stats()["hp"], 1040.0)
+	_eq("Corpo Forte III: HP", p.stats()["hp"], 500.0 + 3.0 * CartasConfig.by_id("corpo_forte")["points"]["vit"] * GameConfig.VIT_HP)
+	_eq("Escudo de Cinzas é Especial", CartasConfig.by_id("escudo_cinzas")["rarity"], "special")
 	_eq("Corpo Forte fora do baralho", Cartas.can_offer(CartasConfig.by_id("corpo_forte"), p.cards), false)
 	var rng := SeededRng.new(3)
 	var seen := false
 	for i in range(500):
 		seen = seen or Cartas.draw_offer(p.cards, ["C"], rng).has("corpo_forte")
 	_eq("esgotada nunca é sorteada", seen, false)
+
+static func _never_falls(t: Array) -> bool:
+	for i in range(1, t.size()):
+		if t[i] < t[i - 1]:
+			return false
+	return true
+
+## NG+ (22/12/2026): os números vêm de GameConfig e podem ser recalibrados; aqui ficam as propriedades.
+func _test_ng_plus_growth() -> void:
+	var last := maxi(GameConfig.NG_HP.size(), GameConfig.NG_DAMAGE.size())
+	_eq("NG+: tabelas nunca diminuem", [_never_falls(GameConfig.NG_HP), _never_falls(GameConfig.NG_DAMAGE)], [true, true])
+	var list := GameConfig.enemies()
+	for level in [14, 22, 30]:
+		var c := Campaign.new()
+		c.progression.level = level
+		var normal_hp := float(Campaign.normal_stats(level)["hp"])
+		var prev: Array = []
+		for n in range(1, last + 4):
+			c.cycle = n
+			var now: Array = []
+			var grows := true
+			var stable := true
+			var survives := true
+			var under_boss := true
+			var harder := true
+			for i in range(18):
+				c.index = i
+				now.append(c.current_enemy())
+				var d: Array = now[i]["damage"].values()
+				survives = survives and d.max() < normal_hp
+				if n == 1:
+					harder = harder and now[i]["hp"] > list[i]["hp"]
+					for k in range(3):
+						harder = harder and d[k] > list[i]["damage"].values()[k]
+				if not prev.is_empty():
+					grows = grows and now[i]["hp"] > prev[i]["hp"]
+					stable = stable and is_equal_approx(now[i]["hp"], prev[i]["hp"])
+					for k in range(3):
+						grows = grows and d[k] >= prev[i]["damage"].values()[k] - 1e-6
+						stable = stable and is_equal_approx(d[k], prev[i]["damage"].values()[k])
+			for i in range(18):
+				for k in range(3):
+					if i % 6 < 5 and now[i]["damage"].values()[k] >= now[(i / 6) * 6 + 5]["damage"].values()[k]:
+						under_boss = false
+			var tag := "NG+%d nível %d: " % [n, level]
+			_eq(tag + "nenhum golpe mata o jogador normal de vida cheia", survives, true)
+			_eq(tag + "mobs abaixo do chefe", under_boss, true)
+			_eq(tag + "dano varia entre mobs", now[0]["damage"]["common"] < now[2]["damage"]["common"], true)
+			if n <= 3:
+				for s in range(3):
+					var commons := {}
+					for j in range(5):
+						commons[roundi(now[s * 6 + j]["damage"]["common"])] = true
+					_eq(tag + "5 danos comuns diferentes (%d)" % (s + 1), commons.size(), 5)
+			for s in range(3):
+				_eq(tag + "mob 5 bate mais que o mob 1 (%d)" % (s + 1), now[s * 6 + 4]["damage"]["common"] > now[s * 6]["damage"]["common"], true)
+			for s in [6, 12]:
+				_eq(tag + "chefe seguinte tem mais vida e dano", [now[s + 5]["hp"] > now[s - 1]["hp"], now[s + 5]["damage"]["special"] >= now[s - 1]["damage"]["special"] - 1e-6], [true, true])
+			if n == 1:
+				_eq(tag + "mais duro que a primeira volta", harder, true)
+			if n > last:
+				_eq(tag + "estável depois da última volta que conta", stable, true)
+			elif n > 1:
+				_eq(tag + "mais difícil que a volta anterior", grows, true)
+			prev = now
+	_eq("NG+: a primeira volta não muda", Campaign.new().current_enemy(), list[0])
+
+	# save de uma luta no meio do NG+
+	var sc := Campaign.new()
+	sc.progression.level = 30
+	sc.cycle = 3
+	sc.index = 17
+	var b := Battle.new(sc.current_enemy(), sc.progression.stats(), SeededRng.new(3))
+	b.enemy["hp"] = b.enemy["max_hp"] * 0.6
+	b.player["hp"] = 111.0
+	sc.fight = b.snapshot()
+	var lc: Campaign = SaveGame.from_dict(JSON.parse_string(JSON.stringify(SaveGame.to_dict(sc))))
+	var b2 := Battle.new(lc.current_enemy(), lc.progression.stats(), SeededRng.new(3))
+	b2.restore(lc.fight)
+	_eq("save no NG+: volta e luta", [lc.cycle, lc.index, b2.player["hp"]], [3, 17, 111.0])
+	_eq("save no NG+: vida do chefe", [is_equal_approx(b2.enemy["hp"], b.enemy["hp"]), is_equal_approx(b2.enemy["max_hp"], b.enemy["max_hp"]), b2.enemy["fury"]], [true, true, false])
+
+	for pair in [[45.4, "45"], [9999.0, "9999"], [10000.0, "10 mil"], [12345.0, "12,3 mil"], [999960.0, "1 mi"], [1372000.0, "1,4 mi"]]:
+		_eq("número curto %s" % pair[0], BattleView.big_number(pair[0]), pair[1])
 
 func _init() -> void:
 	var c := Campaign.new()
@@ -381,6 +469,22 @@ func _init() -> void:
 
 	_test_damage_table()
 	_test_card_levels()
+	_test_ng_plus_growth()
+
+	# vida dos 18 inimigos (22/12/2026)
+	var hps: Array = GameConfig.enemies().map(func(e): return roundi(e["hp"]))
+	_eq("vida dos inimigos", hps, [300, 400, 300, 350, 400, 1500, 480, 600, 540, 480, 600, 2520, 675, 810, 743, 675, 810, 3645])
+	# vencer no meio do gole devolve a poção
+	var gulp_b := Battle.new(GameConfig.enemy_by_id("s1_mob1"), Stats.compute({}, 0), SeededRng.new(1), {}, false, 200.0, 2)
+	gulp_b.enemy["timer"] = 1e9
+	gulp_b.shoot()
+	for i in range(27):
+		gulp_b.update(1.0 / 60.0)
+	gulp_b.drink()
+	gulp_b.enemy["hp"] = 1.0
+	for i in range(30):
+		gulp_b.update(1.0 / 60.0)
+	_eq("vitória no gole devolve a poção", [gulp_b.state, gulp_b.player["potions"], gulp_b.player["potions_used"], gulp_b.player["hp"]], ["win", 2, 0, 200.0])
 
 	# --- save (14/12) ---
 	var sc := Campaign.new()
@@ -440,7 +544,7 @@ func _init() -> void:
 	_eq("NG+: mantém nível e cartas", [ng.progression.level, ng.progression.cards], [ng_level, ["treino"]])
 	_eq("NG+: maestria zera", ng.progression.average_mastery(), 0.0)
 	_eq("NG+: vida cheia", ng.battle_setup()["start_hp"], float(ng.progression.stats()["hp"]))
-	var ngf := Campaign.ng_plus_factors(0, ng.progression.level)
+	var ngf := Campaign.ng_plus_factors(0, ng.progression.level, ng.cycle)
 	var ngbase: Dictionary = GameConfig.enemy_by_id("s1_mob1")
 	_eq("NG+: vida do inimigo", absf(float(ng.current_enemy()["hp"]) - float(ngbase["hp"]) * ngf["hp"]) < 1e-6, true)
 	_eq("NG+: dano do inimigo", absf(float(ng.current_enemy()["damage"]["heavy"]) - float(ngbase["damage"]["heavy"]) * ngf["damage"]) < 1e-6, true)
@@ -453,9 +557,9 @@ func _init() -> void:
 	_eq("NG+: níveis esperados (igual ao JS)", lvs, [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 10, 12, 12, 13, 14, 15, 15])
 	for ni in [0, 5, 17]:
 		var nf := Campaign.ng_plus_factors(ni, lvs[ni])
-		_eq("NG+: no nível esperado, 1,5x vida e 1,25x dano (%d)" % ni, absf(nf["hp"] - 1.5) < 1e-9 and absf(nf["damage"] - 1.25) < 1e-9, true)
-	var f30 := Campaign.ng_plus_factors(17, 30)
-	_eq("NG+: chefe 3 no nível 30 (igual ao JS)", [snappedf(f30["hp"], 0.01), snappedf(f30["damage"], 0.01)], [2.33, 1.48])  # 1,25 x 710/601 de vida normal (VIT +30)
+		var want_hp: float = GameConfig.NG_HP[0] * GameConfig.NG_STAGE_HP[ni / 6 + 1]
+		var want_dmg: float = GameConfig.NG_DAMAGE[0] * GameConfig.NG_STAGE_DAMAGE[ni / 6 + 1]
+		_eq("NG+: no nível esperado, só as constantes (%d)" % ni, absf(nf["hp"] - want_hp) < 1e-9 and absf(nf["damage"] - want_dmg) < 1e-9, true)
 	_eq("save: versão errada", SaveGame.from_dict({"version": 99, "index": 0, "progression": {}}), null)
 	_eq("save: sem progressão", SaveGame.from_dict({"version": 2, "index": 0}), null)
 	var tpath := "user://teste_save.json"

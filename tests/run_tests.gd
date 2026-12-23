@@ -63,7 +63,7 @@ func _test_progression(cases: Array) -> void:
 	_eq("oferta guardada", s.get_card_offer(SeededRng.new(9)), offer)
 	s.card_offer = ["braco_firme", "treino", "sangue_poder"]
 	s.pick_card("braco_firme")
-	_eq("carta de atributo", s.points["str"], 6)
+	_eq("carta de atributo", s.points["str"], CartasConfig.by_id("braco_firme")["points"]["str"])
 	s.card_offer = ["treino", "sangue_poder", "couro_grosso"]
 	s.pick_card("sangue_poder")
 	_eq("pacto no HP", s.stats()["hp"], 375.0)

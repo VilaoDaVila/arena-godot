@@ -319,7 +319,10 @@ func _input(event: InputEvent) -> void:
 				_ptr[event.index] = {"pos": event.position, "used": true}  # toque de botão/menu, não é gesto
 				return
 			# no menu inicial só o botão LUTAR (ou Enter) começa; nas outras telas qualquer toque segue
-			var used := true if state == "title" else _menu_start()
+			# e o toque que começa a próxima luta não é gesto: não atira
+			var used := state != "play"
+			if used and state != "title":
+				_menu_start()
 			_ptr[event.index] = {"pos": event.position, "used": used}
 		elif _ptr.has(event.index):
 			var p: Dictionary = _ptr[event.index]

@@ -87,7 +87,7 @@ const COL_GOLD := UIStyle.GOLD
 const COL_PANEL := Color(0.03, 0.025, 0.03, 0.97)
 const ATTRS := [
 	["vit", "Vitalidade", "+%d HP"],
-	["vig", "Vigor", "+%d estamina"],
+	["vig", "Vigor", "+%d estamina e recuperação"],
 	["str", "Força", "+%s%% de dano"],
 	["dex", "Destreza", "+%s%% vel. de ataque (máx. %s/s)"],
 	["cri", "Crítico", "+%s%% de chance (máx. %s%%), dano x%s"],
@@ -647,7 +647,10 @@ func open_cards(prog: Progression) -> void:
 
 func _refresh_cards() -> void:
 	var p := _prog
+	var drawn := p.card_offer.is_empty()
 	var offer := p.get_card_offer()
+	if drawn:
+		progress_changed.emit()  # grava o sorteio: reabrir o jogo mostra as mesmas cartas
 	var m := p.average_mastery()
 	_cards_sub.text = "Nível %d  ·  maestria média: %s\nQuanto melhor a maestria, mais cartas raras." % [p.level, mastery_letter(m)]
 	if p.pending_cards > 1:

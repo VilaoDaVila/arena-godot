@@ -543,7 +543,7 @@ func _draw_numbers() -> void:
 		col.a = 1.0 if u < 0.6 else maxf(0.0, 1.0 - (u - 0.6) / 0.4)
 		var size := (26 if n["kind"] == "crit" else 22) if n["big"] else 18
 		var pop := 1.0 + maxf(0.0, 0.35 - u) * 1.2  # cresce um pouco ao surgir
-		var txt := ("+%d" if n["kind"] == "heal" or n["kind"] == "enemy_heal" else "%d") % roundi(n["v"])
+		var txt := ("+" if n["kind"] == "heal" or n["kind"] == "enemy_heal" else "") + big_number(n["v"])
 		if n["kind"] == "crit":
 			txt += "!"
 		var x: float = anchor[0] + n["dx"]
@@ -551,6 +551,15 @@ func _draw_numbers() -> void:
 		var fs := int(size * pop)
 		draw_string_outline(_font, Vector2(x - 100.0, y), txt, HORIZONTAL_ALIGNMENT_CENTER, 200.0, fs, 5, Color(0, 0, 0, col.a * 0.9))
 		draw_string(_font, Vector2(x - 100.0, y), txt, HORIZONTAL_ALIGNMENT_CENTER, 200.0, fs, col)
+
+## Número curto para caber na luta: 9999, "12,3 mil", "1,4 mi" (no NG+ os valores crescem muito).
+static func big_number(v: float) -> String:
+	var n := roundi(v)
+	if n < 10000:
+		return str(n)
+	var mi := n >= 999950
+	var t := "%.1f" % (n / (1000000.0 if mi else 1000.0))
+	return t.trim_suffix(".0").replace(".", ",") + (" mi" if mi else " mil")
 
 # ---------- HUD ----------
 ## Atualiza o que é só visual e depende do tempo (rastro das barras). Chamado por main.gd.
@@ -684,7 +693,9 @@ func _draw_result(title: String, col: Color, tint: Color, hint: String) -> void:
 	draw_line(Vector2(40, y0), Vector2(W - 40, y0), Color(UIStyle.BRONZE, 0.5 * a), 1.0)
 	draw_line(Vector2(40, y0 + h), Vector2(W - 40, y0 + h), Color(UIStyle.BRONZE, 0.5 * a), 1.0)
 	var grow := 1.0 + maxf(0.0, 0.25 - end_t) * 0.8
-	UIStyle.text(self, title, CX, y0 + 48, int(30 * grow), Color(col, a), 0, "title", 5)
+	# títulos longos ("CAMPANHA CONCLUÍDA") encolhem para caber na tela
+	var fit := minf(1.0, (W - 40.0) / UIStyle.font("title").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x)
+	UIStyle.text(self, title, CX, y0 + 48, int(30 * fit * grow), Color(col, a), 0, "title", 5)
 	UIStyle.divider(self, CX, y0 + 62, 110, Color(UIStyle.BRONZE_HI, a))
 	var y := y0 + 90.0
 	if has_seal:

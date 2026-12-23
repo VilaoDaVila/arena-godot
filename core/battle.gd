@@ -151,7 +151,7 @@ func update(dt: float) -> Array:
 	p["shoot_cd"] = maxf(0.0, p["shoot_cd"] - dt)
 	p["regen_delay"] -= dt
 	if p["regen_delay"] <= 0.0:
-		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.STAMINA_REGEN * mods["stamina_regen_mult"] * dt)
+		p["stamina"] = minf(p["max_stamina"], p["stamina"] + GameConfig.STAMINA_REGEN * p["max_stamina"] / GameConfig.BASE_STAMINA * mods["stamina_regen_mult"] * dt)
 
 	if p["rolling"]:
 		p["roll_t"] += dt
@@ -232,6 +232,10 @@ func _update_arrows(dt: float) -> void:
 	if enemy["hp"] <= 0.0:
 		enemy["hp"] = 0.0
 		state = "win"
+		if player["drink_t"] > 0.0:  # venceu no meio do gole: a poção volta (22/12/2026)
+			player["drink_t"] = 0.0
+			player["potions"] += 1
+			player["potions_used"] -= 1
 		hazards = []
 		arrows = []
 		events.append({"type": "win"})

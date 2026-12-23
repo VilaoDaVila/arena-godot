@@ -107,7 +107,7 @@
    "weapon": 0,
    "result": {
     "hp": 500,
-    "stamina": 578,
+    "stamina": 650,
     "damage": 35,
     "aps": 0.7,
     "crit": 5,
@@ -122,7 +122,7 @@
    "result": {
     "hp": 500,
     "stamina": 500,
-    "damage": 42.35,
+    "damage": 44.45,
     "aps": 0.7,
     "crit": 5,
     "critMult": 2
@@ -136,7 +136,7 @@
    "result": {
     "hp": 500,
     "stamina": 500,
-    "damage": 47.293749999999996,
+    "damage": 49.30625,
     "aps": 0.7,
     "crit": 5,
     "critMult": 2
@@ -151,8 +151,8 @@
    "weapon": 2,
    "result": {
     "hp": 590,
-    "stamina": 526,
-    "damage": 52.76775,
+    "stamina": 550,
+    "damage": 54.61924999999999,
     "aps": 0.7,
     "crit": 5,
     "critMult": 2
@@ -167,7 +167,7 @@
     "hp": 500,
     "stamina": 500,
     "damage": 35,
-    "aps": 0.9519999999999998,
+    "aps": 1.008,
     "crit": 5,
     "critMult": 2
    }
@@ -181,8 +181,8 @@
    "result": {
     "hp": 500,
     "stamina": 500,
-    "damage": 41.65874999999999,
-    "aps": 1.9599999999999997,
+    "damage": 42.061249999999994,
+    "aps": 2,
     "crit": 5,
     "critMult": 2
    }
@@ -281,7 +281,7 @@
    "expected": {
     "state": "play",
     "player_hp": 500,
-    "stamina": 471.25,
+    "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -319,7 +319,7 @@
    "expected": {
     "state": "play",
     "player_hp": 500,
-    "stamina": 471.25,
+    "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -357,7 +357,7 @@
    "expected": {
     "state": "play",
     "player_hp": 500,
-    "stamina": 471.25,
+    "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -395,7 +395,7 @@
    "expected": {
     "state": "win",
     "player_hp": 500,
-    "stamina": 400,
+    "stamina": 445.33333333333303,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -556,7 +556,7 @@
    "expected": {
     "state": "play",
     "player_hp": 410,
-    "stamina": 493.75,
+    "stamina": 470.83333333333286,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -973,7 +973,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 332,
+    "player_hp": 320,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1039,11 +1039,11 @@
    "expected": {
     "state": "play",
     "player_hp": 500,
-    "stamina": 471.25,
+    "stamina": 500,
     "potions": 2,
     "angle": 2.2707963267948967,
     "z": 0,
-    "enemy_hp": 1374,
+    "enemy_hp": 1360,
     "fury": false,
     "enemy_mode": "idle",
     "events": [
@@ -1089,7 +1089,7 @@
    "expected": {
     "state": "win",
     "player_hp": 375,
-    "stamina": 400,
+    "stamina": 445.33333333333303,
     "potions": 2,
     "angle": 1.5707963267948966,
     "z": 0,
@@ -1260,7 +1260,7 @@
    "can_revive": false,
    "expected": {
     "state": "play",
-    "player_hp": 410,
+    "player_hp": 380,
     "stamina": 500,
     "potions": 2,
     "angle": 1.5707963267948966,
@@ -1270,7 +1270,7 @@
     "enemy_mode": "idle",
     "events": [
      "shieldBlock",
-     "shieldBlock",
+     "playerHit",
      "playerHit"
     ]
    }
@@ -1490,8 +1490,8 @@
       "flecha_dupla"
      ],
      [
-      "fonte_viva",
-      "flecha_dupla",
+      "contra_ataque",
+      "pe_leve",
       "maos_febris"
      ]
     ]
@@ -1507,7 +1507,7 @@
      [
       "flecha_dupla",
       "sanguessuga",
-      "fonte_viva"
+      "contra_ataque"
      ],
      [
       "corpo_forte",
@@ -1515,7 +1515,7 @@
       "sanguessuga"
      ],
      [
-      "escudo_cinzas",
+      "pe_leve",
       "contra_ataque",
       "olho_tempestade"
      ]
@@ -1534,12 +1534,12 @@
     "seed": 3,
     "offers": [
      [
-      "brasa_eterna",
+      "terceiro_frasco",
       "pe_leve",
       "instinto"
      ],
      [
-      "escudo_cinzas",
+      "fonte_viva",
       "carrasco",
       "maos_febris"
      ],
@@ -1608,18 +1608,18 @@
     "seed": 6,
     "offers": [
      [
-      "olho_falcao",
+      "brasa_eterna",
       "fonte_viva",
       "ponta_serrilhada"
      ],
      [
       "braco_firme",
       "olho_atento",
-      "terceiro_frasco"
+      "escudo_cinzas"
      ],
      [
       "misericordia",
-      "escudo_cinzas",
+      "pe_leve",
       "sanguessuga"
      ]
     ]
@@ -1662,7 +1662,7 @@
     "offers": [
      [
       "olho_rapido",
-      "escudo_cinzas",
+      "fonte_viva",
       "sede_seca"
      ],
      [
@@ -1702,7 +1702,7 @@
      ],
      [
       "olho_rapido",
-      "escudo_cinzas",
+      "pe_leve",
       "sede_seca"
      ]
     ]
@@ -1769,8 +1769,8 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 46.97728000000001,
-     "aps": 1.267,
+     "damage": 47.85536000000001,
+     "aps": 1.393,
      "crit": 23,
      "critMult": 2
     }
@@ -1783,6 +1783,72 @@
     "points": {},
     "result": {
      "hp": 420,
+     "stamina": 500,
+     "damage": 45.5,
+     "aps": 0.7,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "sangue_poder",
+     "couro_grosso"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 420,
+     "stamina": 500,
+     "damage": 49.595000000000006,
+     "aps": 1.393,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "arco_pesado"
+    ],
+    "points": {},
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 49,
+     "aps": 0.48999999999999994,
+     "crit": 5,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "arco_pesado"
+    ],
+    "points": {
+     "dex": 9,
+     "str": 2,
+     "cri": 3
+    },
+    "result": {
+     "hp": 500,
+     "stamina": 500,
+     "damage": 53.410000000000004,
+     "aps": 0.9751,
+     "crit": 23,
+     "critMult": 2
+    }
+   },
+   {
+    "cards": [
+     "corpo_vidro",
+     "ganancia"
+    ],
+    "points": {},
+    "result": {
+     "hp": 500,
      "stamina": 500,
      "damage": 47.25,
      "aps": 0.7,
@@ -1792,72 +1858,6 @@
    },
    {
     "cards": [
-     "sangue_poder",
-     "couro_grosso"
-    ],
-    "points": {
-     "dex": 9,
-     "str": 2,
-     "cri": 3
-    },
-    "result": {
-     "hp": 420,
-     "stamina": 500,
-     "damage": 50.557500000000005,
-     "aps": 1.267,
-     "crit": 23,
-     "critMult": 2
-    }
-   },
-   {
-    "cards": [
-     "arco_pesado"
-    ],
-    "points": {},
-    "result": {
-     "hp": 500,
-     "stamina": 500,
-     "damage": 52.5,
-     "aps": 0.48999999999999994,
-     "crit": 5,
-     "critMult": 2
-    }
-   },
-   {
-    "cards": [
-     "arco_pesado"
-    ],
-    "points": {
-     "dex": 9,
-     "str": 2,
-     "cri": 3
-    },
-    "result": {
-     "hp": 500,
-     "stamina": 500,
-     "damage": 56.175000000000004,
-     "aps": 0.8868999999999999,
-     "crit": 23,
-     "critMult": 2
-    }
-   },
-   {
-    "cards": [
-     "corpo_vidro",
-     "ganancia"
-    ],
-    "points": {},
-    "result": {
-     "hp": 500,
-     "stamina": 500,
-     "damage": 52.5,
-     "aps": 0.7,
-     "crit": 5,
-     "critMult": 2
-    }
-   },
-   {
-    "cards": [
      "corpo_vidro",
      "ganancia"
     ],
@@ -1869,8 +1869,8 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 56.175000000000004,
-     "aps": 1.267,
+     "damage": 51.50250000000001,
+     "aps": 1.393,
      "crit": 23,
      "critMult": 2
     }
@@ -1886,7 +1886,7 @@
      "stamina": 500,
      "damage": 35,
      "aps": 0.7,
-     "crit": 28,
+     "crit": 32,
      "critMult": 2
     }
    },
@@ -1903,9 +1903,9 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 37.45,
-     "aps": 1.267,
-     "crit": 46,
+     "damage": 38.150000000000006,
+     "aps": 1.393,
+     "crit": 50,
      "critMult": 2
     }
    },
@@ -1916,10 +1916,10 @@
     ],
     "points": {},
     "result": {
-     "hp": 425,
+     "hp": 450,
      "stamina": 500,
      "damage": 35,
-     "aps": 1.0010000000000001,
+     "aps": 1.1269999999999998,
      "crit": 5,
      "critMult": 2
     }
@@ -1935,10 +1935,10 @@
      "cri": 3
     },
     "result": {
-     "hp": 425,
+     "hp": 450,
      "stamina": 500,
-     "damage": 37.45,
-     "aps": 1.8118100000000001,
+     "damage": 38.150000000000006,
+     "aps": 2,
      "crit": 23,
      "critMult": 2
     }
@@ -1971,8 +1971,8 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 37.45,
-     "aps": 1.267,
+     "damage": 38.150000000000006,
+     "aps": 1.393,
      "crit": 23,
      "critMult": 3
     }
@@ -1986,7 +1986,7 @@
     "result": {
      "hp": 375,
      "stamina": 500,
-     "damage": 52.5,
+     "damage": 49,
      "aps": 0.7,
      "crit": 5,
      "critMult": 2
@@ -2005,8 +2005,8 @@
     "result": {
      "hp": 375,
      "stamina": 500,
-     "damage": 56.175000000000004,
-     "aps": 1.267,
+     "damage": 53.410000000000004,
+     "aps": 1.393,
      "crit": 23,
      "critMult": 2
     }
@@ -2021,7 +2021,7 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 70,
+     "damage": 63,
      "aps": 0.48999999999999994,
      "crit": 5,
      "critMult": 2
@@ -2041,8 +2041,8 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 74.9,
-     "aps": 0.8868999999999999,
+     "damage": 68.67000000000002,
+     "aps": 0.9751,
      "crit": 23,
      "critMult": 2
     }
@@ -2055,10 +2055,10 @@
     ],
     "points": {},
     "result": {
-     "hp": 425,
+     "hp": 450,
      "stamina": 500,
      "damage": 39.2,
-     "aps": 1.015,
+     "aps": 1.085,
      "crit": 5,
      "critMult": 2
     }
@@ -2075,10 +2075,10 @@
      "cri": 3
     },
     "result": {
-     "hp": 425,
+     "hp": 450,
      "stamina": 500,
-     "damage": 41.94400000000001,
-     "aps": 1.8371499999999998,
+     "damage": 42.72800000000001,
+     "aps": 2,
      "crit": 23,
      "critMult": 2
     }
@@ -2115,8 +2115,8 @@
     "result": {
      "hp": 680,
      "stamina": 500,
-     "damage": 37.45,
-     "aps": 1.267,
+     "damage": 38.150000000000006,
+     "aps": 1.393,
      "crit": 23,
      "critMult": 2
     }
@@ -2151,8 +2151,8 @@
     "result": {
      "hp": 500,
      "stamina": 500,
-     "damage": 37.45,
-     "aps": 1.267,
+     "damage": 38.150000000000006,
+     "aps": 1.393,
      "crit": 58,
      "critMult": 2
     }

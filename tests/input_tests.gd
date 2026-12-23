@@ -161,6 +161,19 @@ func _test_saved_fight() -> void:
 		main._process(1.0 / 60.0)
 	_eq("venceu", main.state, "win")
 	_eq("vitória limpa a luta salva", [main.campaign.fight.is_empty(), SaveGame.load_campaign(main.save_path).fight.is_empty()], [true, true])
+	# a carta sorteada fica gravada: reabrir o jogo mostra as mesmas
+	main.campaign.progression.pending_cards = 1
+	main.menu.open_cards(main.campaign.progression)
+	var offer: Array = main.campaign.progression.card_offer.duplicate()
+	_eq("sorteio de carta gravado", [offer.size(), SaveGame.load_campaign(main.save_path).progression.card_offer], [3, offer])
+	main.campaign.progression.pending_cards = 0
+	main.menu.hide_all()
+	# o toque que começa a próxima luta não atira
+	main._ptr.clear()
+	main.end_t = 2.0
+	_touch(true, START)
+	_touch(false, START)
+	_eq("toque para a próxima luta não atira", [main.state, main.view.battle.player["shoot_t"], main.view.battle.player["stamina"] == main.view.battle.player["max_stamina"]], ["play", 0.0, true])
 	# morrer também, e volta ao começo do nível
 	b = _new_fight()
 	_eq("próxima luta: inimigo cheio", b.enemy["hp"], b.enemy["max_hp"])
