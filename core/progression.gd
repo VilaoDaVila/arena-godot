@@ -78,8 +78,17 @@ func start_cycle() -> void:
 	grades = {}
 
 ## Uma escolha de carta a mais (a campanha chama depois dos estágios 1 e 4).
-func grant_card() -> void:
+## Devolve false, sem dar nada, se as escolhas pendentes já esgotam o baralho (23/12/2026).
+func grant_card() -> bool:
+	if pending_cards >= Cartas.deck_left(cards):
+		return false
 	pending_cards += 1
+	return true
+
+## Baralho vazio: não há o que escolher, as escolhas pendentes somem.
+func discard_pending_cards() -> void:
+	pending_cards = 0
+	card_offer = []
 
 ## Maestria média (0 = C ... 3 = S).
 func average_mastery() -> float:
@@ -134,7 +143,7 @@ static func from_snapshot(s: Dictionary) -> Progression:
 	p.unspent_points = int(s.get("unspent_points", 0))
 	p.defeated = _strings(s.get("defeated", []))
 	p.cards = _strings(s.get("cards", [])).filter(func(id): return not CartasConfig.by_id(id).is_empty())
-	p.pending_cards = int(s.get("pending_cards", 0))
+	p.pending_cards = mini(int(s.get("pending_cards", 0)), Cartas.deck_left(p.cards))  # saves antigos: escolhas sem carta no baralho
 	p.card_offer = _strings(s.get("card_offer", [])).filter(func(id): return not CartasConfig.by_id(id).is_empty())
 	var gs: Variant = s.get("grades", {})
 	if gs is Dictionary:

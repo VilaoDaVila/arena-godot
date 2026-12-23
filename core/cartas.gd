@@ -68,6 +68,13 @@ static func can_offer(card: Dictionary, owned: Array) -> bool:
 static func copies_left(card: Dictionary, owned: Array) -> int:
 	return maxi(0, CartasConfig.COPIES_PER_CARD - owned.count(card["id"]))
 
+## Cópias que ainda estão no baralho, somando todas as cartas (0 = baralho vazio, tudo no nível III).
+static func deck_left(owned: Array) -> int:
+	var n := 0
+	for c in CartasConfig.CARDS:
+		n += copies_left(c, owned)
+	return n
+
 static func _pool(rarity: String, owned: Array, offer: Array) -> Array:
 	var out: Array = []
 	for c in CartasConfig.CARDS:
@@ -106,7 +113,8 @@ static func draw_offer(owned: Array, grades: Array, rng: SeededRng) -> Array:
 		var rarity := "special" if r < ch["special"] else ("rare" if r < ch["special"] + ch["rare"] else "common")
 		if need_rare and rarity == "common":
 			rarity = "rare"
-		var order: Array = ["special", "rare", "common"] if rarity == "special" else (["rare", "common"] if rarity == "rare" else ["common", "rare"])
+		# 23/12/2026: sem comum nem rara no baralho, a vaga usa uma Especial (antes a oferta saía vazia)
+		var order: Array = ["special", "rare", "common"] if rarity == "special" else (["rare", "common", "special"] if rarity == "rare" else ["common", "rare", "special"])
 		for rr in order:
 			var c := _pick(_pool(rr, owned, offer), offer, rng)
 			if not c.is_empty():

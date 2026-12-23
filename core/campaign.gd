@@ -170,8 +170,7 @@ func win(grade: String = GameConfig.PLACEHOLDER_GRADE, hp_left: float = -1.0, po
 	var r := progression.award_victory(id, grade)
 	var card_granted := false
 	if r.get("first_victory", false) and GameConfig.CARD_AFTER_BATTLES.has(pos):
-		progression.grant_card()
-		card_granted = true
+		card_granted = progression.grant_card()
 	# frasco: quem já estava recarregando anda 1 estágio; as usadas agora começam a recarregar
 	_fix_flask()
 	for i in range(potion_cd.size()):

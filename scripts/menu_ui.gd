@@ -649,6 +649,11 @@ func _refresh_cards() -> void:
 	var p := _prog
 	var drawn := p.card_offer.is_empty()
 	var offer := p.get_card_offer()
+	if offer.is_empty():  # 23/12/2026: baralho vazio; sem isto a tela ficava sem botões e sem saída
+		p.discard_pending_cards()
+		progress_changed.emit()
+		_close_cards()
+		return
 	if drawn:
 		progress_changed.emit()  # grava o sorteio: reabrir o jogo mostra as mesmas cartas
 	var m := p.average_mastery()
@@ -729,6 +734,10 @@ func _pick(id: String) -> void:
 	if _prog.pending_cards > 0:
 		_refresh_cards()
 		return
+	_close_cards()
+
+## Fecha a escolha de carta e abre os pontos, se houver.
+func _close_cards() -> void:
 	_cards_panel.visible = false
 	if _prog.unspent_points > 0:
 		open_points(_prog, true)
