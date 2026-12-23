@@ -51,6 +51,12 @@ func indice(id: String, u: float, t: float) -> int:
 	var n: int = l["n"]
 	if l.get("laco", false):
 		return int(t * float(l["fps"])) % n
+	if l.has("inicios"):
+		var ini: Array = l["inicios"]
+		var q := 0
+		while q < n - 1 and u >= float(ini[q + 1]):
+			q += 1
+		return q
 	return clampi(int(u * n), 0, n - 1)
 
 ## Desenha o quadro com os pés na origem do transform atual do canvas.

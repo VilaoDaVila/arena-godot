@@ -15,6 +15,7 @@ const PASTA := "res://arte"
 
 ## Arqueiro: célula 160x160, pés em (80,150); na morte, pés em (112,150) (cai para a esquerda).
 ## "laco" = repete; senão a animação acompanha o tempo da ação (u de 0 a 1).
+## "inicios" (opcional) = em que u cada quadro começa; sem ele, os quadros duram todos o mesmo tempo.
 const ARQUEIRO := {
 	"celula": Vector2i(160, 160),
 	"pes": Vector2(80, 150),
@@ -24,7 +25,8 @@ const ARQUEIRO := {
 		{"id": "idle", "nome": "parado (respirando)", "n": 6, "laco": true, "fps": 5.0},
 		{"id": "shoot", "nome": "tiro: pega a flecha, encaixa, puxa, segura e solta (a flecha sai no 5º quadro)", "n": 8},
 		{"id": "jump", "nome": "pulo: agacha, sobe, topo, desce e pousa", "n": 8},
-		{"id": "roll", "nome": "rolar para a direita (uma volta; o jogo espelha para a esquerda)", "n": 8},
+		{"id": "roll", "nome": "rolar para a direita (uma volta; o jogo espelha para a esquerda)", "n": 8,
+			"inicios": [0.0, 0.05, 0.10, 0.21, 0.31, 0.42, 0.57, 0.73]},
 		{"id": "hurt", "nome": "dano", "n": 3},
 		{"id": "drink", "nome": "beber poção", "n": 6},
 		{"id": "dead", "nome": "morte (cai de lado)", "n": 8},
