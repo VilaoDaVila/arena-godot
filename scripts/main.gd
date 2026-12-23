@@ -16,6 +16,7 @@ var _save_in := 0.0  # > 0: há dano novo na luta para gravar daqui a tantos seg
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
 var sfx: Sfx
+var musica: Musica
 var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
 var now := 0.0
 var end_t := 0.0
@@ -27,6 +28,8 @@ func _ready() -> void:
 	add_child(menu)
 	sfx = Sfx.new()
 	add_child(sfx)
+	musica = Musica.new()
+	add_child(musica)
 	menu.pause_requested.connect(func(): _set_paused(true))
 	menu.resume_requested.connect(_resume)
 	menu.points_button.pressed.connect(_open_points)
@@ -83,7 +86,8 @@ func _listen_page_hide() -> void:
 	var doc := JavaScriptBridge.get_interface("document")
 	_web_hide = JavaScriptBridge.create_callback(func(args: Array):
 		if args[0].type == "pagehide" or doc.hidden:
-			_on_focus_lost())
+			_on_focus_lost()
+		musica.set_away(args[0].type == "pagehide" or doc.hidden))
 	doc.addEventListener("visibilitychange", _web_hide)
 	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _web_hide)
 
@@ -256,8 +260,20 @@ func _menu_start() -> bool:
 			_start_countdown()
 	return state != "play"
 
+## Escolhe a música do momento (regras em Musica.track_for). Depois de uma vitória comum a da luta segue, mais baixa.
+func _update_music() -> void:
+	musica.ducked = paused or countdown > 0.0 or state == "win"
+	if state == "play":
+		var b := view.battle
+		musica.cue(Musica.track_for(view.is_boss, campaign.stage(), b.player["hp"], b.player["max_hp"], musica.current))
+	elif state == "dead":
+		musica.cue("")
+	elif state != "win" or musica.current.begins_with("chefe"):  # título, fogueira e campanha concluída
+		musica.cue("menu")
+
 func _process(delta: float) -> void:
 	_update_menu()
+	_update_music()
 	view.countdown = countdown
 	if paused:
 		view.queue_redraw()
