@@ -64,6 +64,8 @@ var _ghost_for: Battle
 var _ghost := {"e": [1.0, 1.0, 0.0], "p": [1.0, 1.0, 0.0]}
 
 var _sheets := {}
+var _folha_eid := ""
+var _folha_mob: FolhaDesenhada = null
 var _desenhos := {}  # folhas desenhadas à mão já procuradas (FolhaDesenhada ou null)
 var _sky: Texture2D
 var _ridge1: Texture2D
@@ -324,6 +326,13 @@ func _folha(rel: String, fmt: Dictionary) -> FolhaDesenhada:
 		_desenhos[rel] = FolhaDesenhada.carregar(rel, fmt)
 	return _desenhos[rel]
 
+## Folha do inimigo atual. Só uma fica na memória por vez (são imagens grandes).
+func _folha_inimigo(eid: String) -> FolhaDesenhada:
+	if eid != _folha_eid:
+		_folha_eid = eid
+		_folha_mob = FolhaDesenhada.carregar_inimigo(eid)
+	return _folha_mob
+
 ## Desenha o arqueiro: folha desenhada em res://arte se existir; senão por código (padrão)
 ## ou pelo sprite antigo, conforme EnemyVisuals.PLAYER_SHAPE.
 func _player_art(x: float, y: float, sc: float, tint: Color, sq: Vector2, rot: float, pose: Dictionary, frame: Dictionary) -> void:
@@ -373,7 +382,7 @@ func _draw_boss() -> void:
 	var jx := juice.enemy_xform(battle, _cast_amount(), rec, game_state, end_t, k)
 	var base: Vector2 = Vector2(q[0], q[1]) + jx["off"]
 	var eid := str(battle.enemy_def.get("id", ""))
-	var fd := _folha(Folhas.arquivo_inimigo(eid), Folhas.INIMIGO)
+	var fd := _folha_inimigo(eid)
 	if fd != null and _draw_mob_folha(fd, eid, look, base, q[2], jx):
 		pass
 	elif not jx["hide"]:
@@ -404,48 +413,71 @@ func _draw_enemy_fx(c: Vector2, k: float, rec: bool) -> void:
 		var col := Color(0.25, 0.22, 0.22, 1.0 - u2) if int(s2["v"].x) % 2 == 0 else Color(1.0, 0.7, 0.35, 1.0 - u2)
 		draw_rect(Rect2(c + s2["p"] * k, Vector2.ONE * maxf(1.5, 5.0 * k * (1.0 - u2 * 0.5))), col)
 
+## Tipo do ataque no nome das linhas da folha (o anel com brecha usa a mesma pose da onda).
+func _tipo_ataque(h: Dictionary) -> String:
+	var k := str(h.get("kind", ""))
+	return "ring" if k == "gapring" else k
+
+## -1 espelha a pose do giro para acompanhar o lado do ataque (dir > 0 passa para a esquerda da tela).
+func _lado_giro(h: Dictionary, eid: String) -> float:
+	return -1.0 if h.get("kind", "") == "sweep" and h["dir"] > 0 and eid in Folhas.GIRO_ESPELHA else 1.0
+
 ## Inimigo pela folha desenhada. Devolve false se não há o que desenhar (aí vale o código).
 func _draw_mob_folha(fd: FolhaDesenhada, eid: String, look: Dictionary, base: Vector2, qs: float, jx: Dictionary) -> bool:
 	var dead := game_state == "win" or game_state == "done"
 	var sq: Vector2 = jx["sq"]
 	var id := ""
 	var u := 0.0
+	var fx := 1.0
 	if dead and fd.tem("dead"):
 		id = "dead"
 		u = clampf(end_t / 0.7, 0.0, 1.0)
 		sq = Vector2.ONE  # a própria animação faz a queda
-		if end_t > 1.0:
+		if end_t > 1.6:
 			return true
 	elif jx["hide"]:
 		return true
 	else:
+		# o ataque mais recente decide a pose: golpe se acabou de sair, preparo se ainda vem
 		var live := INF
+		var golpe := {}
+		var cast := 0.0
+		var preparo := {}
 		for h in battle.hazards:
 			if h["age"] >= h["telegraph"]:
-				live = minf(live, h["age"] - h["telegraph"])
-		var cast := _cast_amount()
+				if h["age"] - h["telegraph"] < live:
+					live = h["age"] - h["telegraph"]
+					golpe = h
+			elif h["age"] / h["telegraph"] > cast:
+				cast = h["age"] / h["telegraph"]
+				preparo = h
 		var gd: float = Folhas.INIMIGO["golpe_dur"]
 		if live < gd:
-			id = fd.primeira(["strike", "cast", "idle"])
-			u = live / gd if id == "strike" else 1.0
+			var tg := _tipo_ataque(golpe)
+			id = fd.primeira(["strike_" + tg, "strike", "cast", "idle"])
+			u = live / gd if id.begins_with("strike") else 1.0
+			fx = _lado_giro(golpe, eid)
 		elif cast > 0.0:
-			id = fd.primeira(["cast", "idle"])
+			id = fd.primeira(["cast_" + _tipo_ataque(preparo), "cast", "idle"])
 			u = cast
+			fx = _lado_giro(preparo, eid)
 		elif battle.enemy["mode"] == "recover":
 			id = fd.primeira(["rec", "idle"])
 		elif battle.enemy["fury"]:
 			id = fd.primeira(["fury", "idle"])
 		else:
 			id = fd.primeira(["idle"])
-		if boss_flash > 0.0 and fd.tem("hit"):
+		if boss_flash > 0.0 and fd.tem("hit") and id in ["idle", "fury"]:  # nunca esconde o preparo
 			id = "hit"
 	if id == "":
 		return false
-	var mod := Color(1.8, 1.8, 1.8) if boss_flash > 0.0 and id != "hit" else Color.WHITE
+	var mod := Color(1.8, 1.8, 1.8) if boss_flash > 0.0 else Color.WHITE
+	if id == "dead":
+		mod.a = 1.0 - smoothstep(1.0, 1.6, end_t)
 	var esc: float = Folhas.INIMIGO["escala_chefe"] if eid.ends_with("boss") else Folhas.INIMIGO["escala"]
 	var k: float = qs * look["scale"] * 0.9 / esc
 	_poly(_arc(60 * look["scale"], 0, TAU, 20), Color(0, 0, 0, 0.45))
-	draw_set_transform_matrix(_xf * Transform2D(jx["rot"], Vector2(k * sq.x, k * sq.y), 0.0, base))
+	draw_set_transform_matrix(_xf * Transform2D(jx["rot"], Vector2(k * sq.x * fx, k * sq.y), 0.0, base))
 	fd.desenhar(self, id, fd.indice(id, u, now), mod)
 	draw_set_transform_matrix(_xf)
 	return true

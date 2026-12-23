@@ -1,4 +1,5 @@
 Coloque aqui as folhas desenhadas a mao, com o mesmo nome do zip (sem o _guia):
   personagens/arqueiro.png
   inimigos/<id>_<nome>.png
-Formato em config/folhas.gd. Sem arquivo aqui, o personagem e desenhado por codigo.
+Formato em config/folhas.gd (a imagem pode ter mais resolucao que o formato, na mesma proporcao).
+Inimigos: folha completa de 8 colunas (inimigo_completo) ou a antiga de 7 linhas; o jogo aceita as duas. Sem arquivo aqui, o personagem e desenhado por codigo.

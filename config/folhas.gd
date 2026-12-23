@@ -52,6 +52,38 @@ const INIMIGO := {
 	],
 }
 
+## Folha completa dos inimigos (23/12/2026): um preparo e um golpe para cada tipo de ataque.
+## 8 colunas. Linha 1: parado (6) + dano (1). Depois uma linha por tipo, na ordem de TIPOS_ATAQUE:
+## preparando (4) + golpe (4). Depois cansado (4) + fúria (4). Última: morte (6).
+## O último quadro do preparo é a pausa; o primeiro do golpe é o impacto.
+## A folha antiga, de 7 linhas (INIMIGO), continua valendo: o jogo reconhece pela proporção.
+## Tipos: beam = feixe, ring = onda (com ou sem brecha), orb = pedra, sweep = giro. Seguem MOVESETS.
+const TIPOS_ATAQUE := {
+	"s1_mob1": ["beam"], "s1_mob2": ["orb", "beam"], "s1_mob3": ["ring"], "s1_mob4": ["sweep", "beam"],
+	"s1_mob5": ["ring", "beam"], "s1_boss": ["beam", "ring", "orb", "sweep"],
+	"s2_mob1": ["beam"], "s2_mob2": ["orb"], "s2_mob3": ["beam"], "s2_mob4": ["sweep", "ring"],
+	"s2_mob5": ["ring", "orb"], "s2_boss": ["ring", "orb", "beam", "sweep"],
+	"s3_mob1": ["beam"], "s3_mob2": ["ring", "orb"], "s3_mob3": ["beam", "ring"], "s3_mob4": ["sweep", "ring"],
+	"s3_mob5": ["ring", "orb"], "s3_boss": ["beam", "ring", "orb", "sweep"],
+}
+## Giro desenhado da esquerda para a direita, sem arma na mão: o jogo espelha conforme o lado do ataque.
+const GIRO_ESPELHA := ["s1_mob4", "s2_mob4", "s3_mob4"]
+
+static func inimigo_completo(id: String) -> Dictionary:
+	var ls: Array = [
+		{"id": "idle", "n": 6, "lin": 0, "laco": true, "fps": 6.0},
+		{"id": "hit", "n": 1, "lin": 0, "col": 6},
+	]
+	var lin := 1
+	for tipo in TIPOS_ATAQUE.get(id, []):
+		ls.append({"id": "cast_" + tipo, "n": 4, "lin": lin, "inicios": [0.0, 0.25, 0.5, 0.7]})
+		ls.append({"id": "strike_" + tipo, "n": 4, "lin": lin, "col": 4, "inicios": [0.0, 0.15, 0.4, 0.7]})
+		lin += 1
+	ls.append({"id": "rec", "n": 4, "lin": lin, "laco": true, "fps": 4.0})
+	ls.append({"id": "fury", "n": 4, "lin": lin, "col": 4, "laco": true, "fps": 8.0})
+	ls.append({"id": "dead", "n": 6, "lin": lin + 1})
+	return {"celula": INIMIGO["celula"], "pes": INIMIGO["pes"], "colunas": 8, "total_linhas": lin + 2, "linhas": ls}
+
 static func linha(fmt: Dictionary, id: String) -> int:
 	var ls: Array = fmt["linhas"]
 	for i in range(ls.size()):
@@ -60,6 +92,8 @@ static func linha(fmt: Dictionary, id: String) -> int:
 	return -1
 
 static func colunas(fmt: Dictionary) -> int:
+	if fmt.has("colunas"):
+		return fmt["colunas"]
 	var c := 0
 	for l in fmt["linhas"]:
 		c = maxi(c, int(l["n"]))

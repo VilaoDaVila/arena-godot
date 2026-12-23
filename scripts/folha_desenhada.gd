@@ -7,6 +7,29 @@ extends RefCounted
 var tex: Texture2D
 var fmt: Dictionary
 var _ok: Array = []
+var res := 1.0  # pixels da imagem por pixel do formato (a arte pode ter mais resolução)
+
+## Inimigo: aceita a folha completa (um ataque por tipo) ou a antiga, de 7 linhas.
+static func carregar_inimigo(id: String) -> FolhaDesenhada:
+	var rel := Folhas.arquivo_inimigo(id)
+	var novo := Folhas.inimigo_completo(id)
+	var path: String = Folhas.PASTA.path_join(rel + ".png")
+	if not ResourceLoader.exists(path):
+		return null
+	var t: Texture2D = load(path)
+	if t == null:
+		return null
+	var cell: Vector2i = novo["celula"]
+	var esperado: float = float(cell.x * novo["colunas"]) / float(cell.y * novo["total_linhas"])
+	if absf(float(t.get_width()) / t.get_height() - esperado) > 0.01:
+		return carregar(rel, Folhas.INIMIGO)
+	var f := FolhaDesenhada.new()
+	f.tex = t
+	f.fmt = novo
+	f.res = float(t.get_width()) / (cell.x * novo["colunas"])
+	for l in novo["linhas"]:
+		f._ok.append(true)
+	return f
 
 static func carregar(rel: String, formato: Dictionary) -> FolhaDesenhada:
 	var path: String = Folhas.PASTA.path_join(rel + ".png")
@@ -22,10 +45,11 @@ static func carregar(rel: String, formato: Dictionary) -> FolhaDesenhada:
 	if img != null and img.is_compressed():
 		img.decompress()
 	var cell: Vector2i = formato["celula"]
+	f.res = float(t.get_width()) / (cell.x * Folhas.colunas(formato))
 	var any := false
 	var ls: Array = formato["linhas"]
 	for i in range(ls.size()):
-		var r := Rect2i(0, i * cell.y, cell.x * int(ls[i]["n"]), cell.y)
+		var r := Rect2i(0, int(i * cell.y * f.res), int(cell.x * int(ls[i]["n"]) * f.res), int(cell.y * f.res))
 		var ok := true
 		if img != null:
 			r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
@@ -63,5 +87,7 @@ func indice(id: String, u: float, t: float) -> int:
 func desenhar(ci: CanvasItem, id: String, quadro: int, mod: Color = Color.WHITE) -> void:
 	var cell: Vector2i = fmt["celula"]
 	var pes: Vector2 = fmt.get("pes_morte", fmt["pes"]) if id == "dead" else fmt["pes"]
-	var src := Rect2(quadro * cell.x, Folhas.linha(fmt, id) * cell.y, cell.x, cell.y)
+	var i := Folhas.linha(fmt, id)
+	var l: Dictionary = fmt["linhas"][i]
+	var src := Rect2((quadro + int(l.get("col", 0))) * cell.x * res, int(l.get("lin", i)) * cell.y * res, cell.x * res, cell.y * res)
 	ci.draw_texture_rect_region(tex, Rect2(-pes, Vector2(cell)), src, mod)
