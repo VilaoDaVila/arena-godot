@@ -37,3 +37,4 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 ## 0.5.5 alfa: Atordoamento mais difícil, 24/12
 - Mob só fica atordoado se perder 45% da vida em 2 segundos (era 30%).
 - Chefe, só se perder 30% (era 10%).
+- Aviso de arte e músicas provisórias ao abrir o jogo.

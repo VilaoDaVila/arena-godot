@@ -16,6 +16,7 @@ var countdown := 0.0  # > 0: contando para a luta voltar
 var _save_in := 0.0  # > 0: há dano novo na luta para gravar daqui a tantos segundos
 var _auto_points := false  # abre a tela de atributos sozinha depois de uma vitória com pontos novos
 var menu: MenuUI
+var aviso: Aviso  # aviso de arte provisória na abertura; depois que some, deixa de ser válido
 var sfx: Sfx
 var musica: Musica
 var som: SomLuta
@@ -46,6 +47,12 @@ func _ready() -> void:
 	_new_battle()
 	_clear_title_attacks()
 	_listen_page_hide()
+	if get_tree().current_scene == self:  # só no jogo aberto de verdade: os testes e as capturas criam a cena à mão
+		_show_aviso()
+
+func _show_aviso() -> void:
+	aviso = Aviso.new()
+	add_child(aviso)
 
 # ---------- salvamento (SaveGame) ----------
 static func _load_or_new() -> Campaign:
@@ -391,6 +398,10 @@ func _on_event(e: Dictionary) -> void:
 
 # ---------- entrada ----------
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(aviso):
+		if (event is InputEventScreenTouch or event is InputEventKey) and event.pressed:
+			aviso.pular()
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if paused or countdown > 0.0 or menu.blocks(event.position):

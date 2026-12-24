@@ -234,6 +234,45 @@ func _test_cards_lock() -> void:
 	_eq("troca: depois da trava troca", [p.cards.has(nova), p.pending_cards], [true, 0])
 	menu.hide_all()
 
+## Espera o aviso sumir e devolve quantos segundos levou.
+func _aviso_dura() -> float:
+	var t := 0.0
+	while is_instance_valid(main.aviso) and t < 10.0:
+		await process_frame
+		t += minf(root.get_process_delta_time(), 0.1)
+	return t
+
+## 24/12/2026: o aviso da abertura some sozinho ou com um toque, e esse toque não começa a luta.
+func _test_aviso() -> void:
+	main.campaign = Campaign.new()
+	main._new_battle()
+	main.state = "title"
+	main.menu.hide_all()
+	main._update_menu()
+	_eq("aviso: não aparece quando o teste cria a cena", main.aviso == null, true)
+	main._show_aviso()
+	var t: float = await _aviso_dura()
+	_eq("aviso: some sozinho em 3 a 4 s", t > 2.5 and t < 4.0, true)
+
+	var lutar: Vector2 = main.menu.start_button.get_global_rect().get_center()
+	main._show_aviso()
+	await process_frame
+	await process_frame
+	_touch(true, lutar)
+	_touch(false, lutar)
+	t = await _aviso_dura()
+	_eq("aviso: o toque pula", t < 1.0, true)
+	_eq("aviso: o toque que pula não começa a luta", main.state, "title")
+	main._show_aviso()
+	await process_frame
+	_key(KEY_ENTER)
+	t = await _aviso_dura()
+	_eq("aviso: a tecla pula sem começar a luta", [t < 1.0, main.state], [true, "title"])
+	_touch(true, lutar)
+	_touch(false, lutar)
+	await process_frame
+	_eq("aviso: depois dele o LUTAR funciona", main.state, "play")
+
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.save_path = "user://teste_input.json"
@@ -289,6 +328,7 @@ func _run() -> void:
 
 	await _test_menus()
 	await _test_cards_lock()
+	await _test_aviso()
 	_test_saved_fight()
 	SaveGame.erase(main.save_path)
 
