@@ -100,7 +100,9 @@ func _test_menus() -> void:
 
 	# CARTAS pela pausa
 	main._set_paused(true)
-	menu._pause_cards.pressed.emit()
+	menu._pause_attrs.pressed.emit()
+	_eq("atributos pela pausa", [menu.is_points_open(), menu.is_owned_open()], [true, false])
+	menu._points_cards.pressed.emit()
 	_eq("cartas pela pausa", [menu.is_owned_open(), menu.blocks(START), menu._owned_box.get_child_count()], [true, true, 8])
 	await process_frame
 	await process_frame
@@ -111,7 +113,10 @@ func _test_menus() -> void:
 	_touch(false, START + Vector2(0, -150))
 	_eq("cartas: arrastar rola a lista", menu._owned_scroll.scroll_vertical > 50, true)
 	_key(KEY_ESCAPE)
-	_eq("Esc volta para a pausa", [menu.is_owned_open(), menu.is_pause_open(), main.paused], [false, true, true])
+	_eq("Esc volta para os atributos", [menu.is_owned_open(), menu.is_points_open()], [false, true])
+	_key(KEY_ESCAPE)
+	_eq("Esc volta para a pausa", [menu.is_points_open(), menu.is_owned_open(), menu.is_pause_open(), main.paused], [false, false, true, true])
+	await _test_options()
 	main._set_paused(false)
 
 	# CARTAS pelos atributos: o rascunho de pontos continua
@@ -127,6 +132,69 @@ func _test_menus() -> void:
 	menu.open_owned(c.progression)
 	_eq("sem cartas", [menu._owned_box.get_child_count(), menu._owned_sub.text.begins_with("Você ainda não")], [0, true])
 	menu.close_owned()
+
+## 24/12/2026: OPÇÕES na pausa. O volume muda na hora, com o dedo, e fica gravado fora do save.
+func _test_options() -> void:
+	var menu: MenuUI = main.menu
+	main.opcoes.path = "user://teste_opcoes.cfg"
+	main.opcoes.musica = Opcoes.PADRAO["musica"]
+	main.opcoes.efeitos = Opcoes.PADRAO["efeitos"]
+	menu._pause_options.pressed.emit()
+	main._update_music()
+	_eq("opções abertas", [menu.is_options_open(), menu.blocks(START), main.musica.ducked], [true, true, false])
+	await process_frame
+	await process_frame
+	for key in ["musica", "efeitos"]:
+		var s: HSlider = menu._vol[key]["slider"]
+		var r := s.get_global_rect()
+		main.sfx.historico.clear()
+		_touch(true, r.get_center())
+		_drag(Vector2(r.position.x + 1, r.get_center().y), 0, Vector2(-100, 0))
+		_touch(false, Vector2(r.position.x + 1, r.get_center().y))
+		_eq("arrastar até o começo deixa mudo: " + key, [main.opcoes.get(key), menu._vol[key]["valor"].text], [0.0, "Mudo"])
+		_eq("amostra ao soltar: " + key, main.sfx.historico.has("golpe_aco_feixe"), key == "efeitos")
+	_eq("mudo de verdade", [main.musica.volume_db, main.sfx.volume_db], [Opcoes.MUDO_DB, Opcoes.MUDO_DB])
+	menu._vol["musica"]["slider"].value = 50.0
+	_eq("um não mexe no outro", [main.opcoes.musica, main.opcoes.efeitos], [0.5, 0.0])
+	# botões de ligar e desligar
+	main.vibrou.clear()
+	for key in ["som", "tremor", "numeros", "vibracao"]:
+		var pos: Vector2 = menu._liga[key].get_global_rect().get_center()
+		_touch(true, pos)
+		_touch(false, pos)
+		_eq("desliga: " + key, [main.opcoes.get(key), menu._liga[key].text], [false, "DESLIGADO"])
+	_eq("som desligado: tudo mudo, volumes guardados", [main.musica.volume_db, main.sfx.volume_db, main.opcoes.musica], [Opcoes.MUDO_DB, Opcoes.MUDO_DB, 0.5])
+	main.view.nums.clear()
+	main._on_event({"type": "perfect"})
+	main._num(10.0, "enemy")
+	_eq("desligados: sem tremor, número nem vibração", [main.view.tremor, main.view.nums.size(), main.vibrou], [false, 0, []])
+	var lido := Opcoes.new()
+	lido.path = main.opcoes.path
+	lido.carregar()
+	_eq("desligados ficam gravados", [lido.som, lido.tremor, lido.numeros, lido.vibracao], [false, false, false, false])
+	for key in ["som", "tremor", "numeros", "vibracao"]:
+		menu._liga[key].pressed.emit()
+	main._num(10.0, "enemy")
+	_eq("ligar volta tudo", [main.musica.volume_db, main.view.tremor, main.view.nums.size()], [Opcoes.db(0.5), true, 1])
+	_eq("ligar a vibração dá uma amostra", main.vibrou, [main.VIBRA_DANO])
+	main._on_event({"type": "perfect"})
+	_eq("PERFEITO vibra curto", main.vibrou, [main.VIBRA_DANO, main.VIBRA_PERFEITO])
+	main.view.nums.clear()
+	_key(KEY_ESCAPE)
+	main._update_music()
+	_eq("Esc fecha só as opções", [menu.is_options_open(), menu.is_pause_open(), main.musica.ducked], [false, true, true])
+	SaveGame.erase(main.save_path)
+	var o := Opcoes.new()
+	o.path = main.opcoes.path
+	o.carregar()
+	_eq("opções gravadas, mesmo sem o save", [o.musica, o.efeitos], [0.5, 0.0])
+	var f := FileAccess.open(o.path, FileAccess.WRITE)
+	f.store_string("[som]\nmusica=\"x\"\nefeitos=7")
+	f.close()
+	o.carregar()
+	_eq("arquivo antigo, sem os botões: tudo ligado", [o.som, o.tremor, o.numeros, o.vibracao], [true, true, true, true])
+	_eq("arquivo estragado não quebra", [o.musica, o.efeitos], [Opcoes.PADRAO["musica"], 1.0])
+	DirAccess.remove_absolute(o.path)
 
 ## A luta fica no save sozinha e some quando acaba.
 func _test_saved_fight() -> void:

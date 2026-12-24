@@ -4,6 +4,9 @@ extends Node2D
 
 const SWIPE_MIN := 22.0
 const BOSS_WIN_SILENCE := 3.6  # s sem música depois de vencer um chefe (o som da vitória toca sozinho)
+const VIBRA_DANO := 70  # ms
+const VIBRA_PERFEITO := 30
+const VIBRA_MORTE := 300
 const COUNTDOWN := 3.0  # s de "3, 2, 1" com a luta parada, ao continuar uma luta ou sair da pausa (23/12/2026)
 
 @onready var view: BattleView = $View
@@ -20,6 +23,8 @@ var aviso: Aviso  # aviso de arte provisória na abertura; depois que some, deix
 var sfx: Sfx
 var musica: Musica
 var som: SomLuta
+var opcoes := Opcoes.new()
+var vibrou: Array = []  # últimas vibrações, em ms (para os testes)
 var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
 var now := 0.0
 var end_t := 0.0
@@ -34,6 +39,11 @@ func _ready() -> void:
 	musica = Musica.new()
 	add_child(musica)
 	som = SomLuta.new(sfx, musica)
+	opcoes.carregar()
+	_apply_options()
+	menu.set_opcoes(opcoes)
+	menu.options_changed.connect(_apply_options)
+	menu.vibration_sample.connect(func(): _vibrar(VIBRA_DANO))
 	menu.som.connect(sfx.play)
 	menu.pause_requested.connect(_pause)
 	menu.resume_requested.connect(_resume)
@@ -53,6 +63,21 @@ func _ready() -> void:
 func _show_aviso() -> void:
 	aviso = Aviso.new()
 	add_child(aviso)
+
+func _apply_options() -> void:
+	musica.volume_db = opcoes.db_musica()
+	sfx.volume_db = opcoes.db_efeitos()
+	view.tremor = opcoes.tremor
+	if not opcoes.numeros:
+		view.nums.clear()
+
+## Vibração do celular: só em levar dano, PERFEITO e morte. Onde não há motor (PC, iPhone no navegador) não faz nada.
+func _vibrar(ms: int) -> void:
+	if opcoes.vibracao:
+		vibrou.append(ms)
+		if vibrou.size() > 16:
+			vibrou.pop_front()
+		Input.vibrate_handheld(ms)
 
 # ---------- salvamento (SaveGame) ----------
 static func _load_or_new() -> Campaign:
@@ -250,6 +275,7 @@ func _on_battle_end(result: String) -> void:
 		_save()
 	else:
 		som.fim(false, "", false)
+		_vibrar(VIBRA_MORTE)
 		campaign.lose()
 		_save()
 		view.result_lines = ["De volta ao início do estágio %s" % ["I", "II", "III"][stage_before - 1]]
@@ -257,6 +283,8 @@ func _on_battle_end(result: String) -> void:
 		state = "dead"
 
 func _num(v: float, kind: String, big: bool = false) -> void:
+	if not opcoes.numeros:
+		return
 	view.nums.append({"v": v, "kind": kind, "a": 0.0, "dx": randf_range(-14.0, 14.0), "big": big})
 
 func _say(t: String) -> void:
@@ -281,7 +309,8 @@ func _menu_start() -> bool:
 
 ## Escolhe a música do momento (regras em Musica.track_for). Depois de uma vitória comum a da luta segue, mais baixa.
 func _update_music() -> void:
-	musica.ducked = paused or countdown > 0.0 or state == "win"
+	# nas opções a música toca no volume da luta, para o jogador acertar de ouvido
+	musica.ducked = (paused and not menu.is_options_open()) or countdown > 0.0 or state == "win"
 	if state == "play":
 		var b := view.battle
 		musica.cue(Musica.track_for(view.is_boss, campaign.stage(), b.player["hp"], b.player["max_hp"], musica.current))
@@ -375,6 +404,7 @@ func _on_event(e: Dictionary) -> void:
 			view.shake = 0.35
 			hitstop = 0.08
 			_num(e["damage"], "player")
+			_vibrar(VIBRA_DANO)
 		"heal":
 			_num(e.get("amount", 0.0), "heal")
 			if not e.get("lifesteal", false):
@@ -389,6 +419,7 @@ func _on_event(e: Dictionary) -> void:
 			_num(e["amount"], "enemy_heal")
 		"perfect":
 			_say("PERFEITO")
+			_vibrar(VIBRA_PERFEITO)
 		"stun":
 			_say("ATORDOADO")
 			view.shake = maxf(view.shake, 0.2)
@@ -444,6 +475,11 @@ func _on_key(event: InputEventKey) -> void:
 	if menu.is_owned_open():
 		if k == KEY_ESCAPE and not event.echo:
 			menu.close_owned()
+			get_viewport().set_input_as_handled()
+		return
+	if menu.is_options_open():
+		if k == KEY_ESCAPE and not event.echo:
+			menu.close_options()
 			get_viewport().set_input_as_handled()
 		return
 	if menu.is_points_open():

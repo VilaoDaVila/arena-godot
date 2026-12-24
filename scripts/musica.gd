@@ -4,7 +4,7 @@ extends Node
 ## A luta comum começa na "luta" e vira "luta_desespero" quando a vida cai abaixo de 50% (pedido do usuário, 23/12/2026).
 ## Cada chefe tem a sua faixa. Os .ogg são gerados por entregas/musica/fonte/musica.py.
 
-const VOLUME_DB := -9.0  # a música fica atrás dos efeitos
+const VOLUME_DB := -1.0  # com o volume da música em 100%; no padrão das opções (80%) dá uns -5 dB
 const DUCK_DB := -9.0  # pausa, contagem e telas de resultado
 const SILENCE_DB := -60.0
 const LOW_HP := 0.5  # abaixo disto entra a música de desespero
@@ -19,6 +19,7 @@ var current := ""
 var ducked := false
 var _players := {}
 var _level := {}  # volume de cada faixa, de 0 a 1
+var volume_db := Opcoes.db(Opcoes.PADRAO["musica"])  # escolha do jogador (Opcoes)
 var _duck := 0.0
 var _dip := 0.0  # dB a menos por um instante, para um efeito importante aparecer
 var _dip_hold := 0.0
@@ -83,4 +84,4 @@ func _process(delta: float) -> void:
 			if p.playing:
 				p.stop()
 			continue
-		p.volume_db = maxf(SILENCE_DB, linear_to_db(maxf(_level[n], 0.0001)) + VOLUME_DB + _duck * DUCK_DB - _dip)
+		p.volume_db = Opcoes.MUDO_DB if volume_db <= Opcoes.MUDO_DB else maxf(SILENCE_DB, linear_to_db(maxf(_level[n], 0.0001)) + VOLUME_DB + volume_db + _duck * DUCK_DB - _dip)

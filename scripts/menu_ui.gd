@@ -12,6 +12,8 @@ signal start_requested
 signal title_requested  # MENU INICIAL na pausa (a luta fica salva)
 signal progress_changed  # pontos distribuídos ou carta escolhida: hora de salvar
 signal new_game_requested
+signal options_changed  # uma opção mudou: aplicar já
+signal vibration_sample  # ligou a vibração: dá uma amostra
 
 ## Painel desenhado com o estilo da arena (UIStyle.panel).
 class FramePanel extends Control:
@@ -122,7 +124,12 @@ var _owned_panel: Control  # leitura das cartas que o jogador tem (22/12/2026)
 var _owned_scroll: ScrollContainer
 var _owned_box: VBoxContainer
 var _owned_sub: Label
-var _pause_cards: Button
+var _pause_attrs: Button
+var _pause_options: Button
+var _options_panel: Control
+var _opcoes: Opcoes
+var _liga := {}  # "som", "tremor", "numeros", "vibracao" -> botão
+var _vol := {}  # "musica" / "efeitos" -> {"slider", "valor"}
 var _points_cards: Button
 var _rows := {}
 var _summary: Label
@@ -175,6 +182,7 @@ func _ready() -> void:
 	_build_points_panel()
 	_build_cards_panel()
 	_build_owned_panel()
+	_build_options_panel()
 	hide_all()
 
 ## No menu inicial os botões ficam empilhados abaixo do LUTAR; nas telas de resultado o ATRIBUTOS desce.
@@ -197,6 +205,7 @@ func hide_all() -> void:
 	_points_panel.visible = false
 	_cards_panel.visible = false
 	_owned_panel.visible = false
+	_options_panel.visible = false
 
 ## Tela de atributos, de escolha de carta ou de leitura das cartas aberta.
 func is_points_open() -> bool:
@@ -205,12 +214,15 @@ func is_points_open() -> bool:
 func is_owned_open() -> bool:
 	return _owned_panel.visible
 
+func is_options_open() -> bool:
+	return _options_panel.visible
+
 func is_pause_open() -> bool:
 	return _pause_panel.visible
 
 ## Verdadeiro se a posição cai num botão/painel visível (a cena não deve tratar esse toque como gesto).
 func blocks(pos: Vector2) -> bool:
-	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible or _owned_panel.visible:
+	if _points_panel.visible or _cards_panel.visible or _pause_panel.visible or _help_panel.visible or _owned_panel.visible or _options_panel.visible:
 		return true
 	for b in [pause_button, points_button, start_button, help_button, new_game_button]:
 		if b.visible and Rect2(b.position, b.size).grow(6).has_point(pos):
@@ -219,10 +231,11 @@ func blocks(pos: Vector2) -> bool:
 
 func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
+	if not on and _options_panel.visible:
+		close_options()
 	if on and _prog != null:
 		var m := _prog.average_mastery()
 		_pause_mastery.text = "Maestria média: %s (%s)" % [mastery_letter(m), _num(snappedf(m, 0.01))]
-		_pause_cards.text = _cards_label(_prog)
 
 func set_points_badge(prog: Progression) -> void:
 	var n := prog.unspent_points + prog.pending_cards
@@ -318,14 +331,14 @@ func _build_pause_panel() -> void:
 	cont.custom_minimum_size = Vector2(200, 46)
 	cont.pressed.connect(func(): resume_requested.emit())
 	box.add_child(cont)
-	var attrs := _button("ATRIBUTOS", 17)
-	attrs.custom_minimum_size = Vector2(200, 46)
-	attrs.pressed.connect(func(): open_points(_prog, false))
-	box.add_child(attrs)
-	_pause_cards = _button("CARTAS", 17)
-	_pause_cards.custom_minimum_size = Vector2(200, 46)
-	_pause_cards.pressed.connect(func(): open_owned(_prog))
-	box.add_child(_pause_cards)
+	_pause_attrs = _button("ATRIBUTOS / CARTAS", 15)  # as cartas abrem por dentro dos atributos (24/12/2026)
+	_pause_attrs.custom_minimum_size = Vector2(200, 46)
+	_pause_attrs.pressed.connect(func(): open_points(_prog, false))
+	box.add_child(_pause_attrs)
+	_pause_options = _button("OPÇÕES", 17)
+	_pause_options.custom_minimum_size = Vector2(200, 46)
+	_pause_options.pressed.connect(open_options)
+	box.add_child(_pause_options)
 	var home := _button("MENU INICIAL", 17, "ui_voltar")
 	home.custom_minimum_size = Vector2(200, 46)
 	home.pressed.connect(func(): title_requested.emit())
@@ -338,6 +351,122 @@ func _build_pause_panel() -> void:
 ## Guarda a progressão usada pelo botão "Atributos" do pause.
 func set_progression(prog: Progression) -> void:
 	_prog = prog
+
+# ---------- opções (24/12/2026) ----------
+func set_opcoes(o: Opcoes) -> void:
+	_opcoes = o
+
+func _build_options_panel() -> void:
+	_options_panel = ColorRect.new()
+	(_options_panel as ColorRect).color = Color(0, 0, 0, 0.72)
+	_options_panel.size = Vector2(W, H)
+	_options_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_options_panel)
+	var frame := FramePanel.new()
+	frame.position = Vector2(40, 84)
+	frame.size = Vector2(280, 456)
+	frame.fill = Color(UIStyle.STONE, 1.0)  # cobre a pausa, que continua aberta por baixo
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_options_panel.add_child(frame)
+	var box := VBoxContainer.new()
+	box.position = Vector2(62, 100)
+	box.size = Vector2(236, 440)
+	box.add_theme_constant_override("separation", 8)
+	_options_panel.add_child(box)
+	var t := _label("OPÇÕES", 26, COL_GOLD, "title")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	_toggle_row(box, "som", "Som")
+	_volume_row(box, "musica", "Música")
+	_volume_row(box, "efeitos", "Efeitos")
+	_toggle_row(box, "tremor", "Tremor da tela")
+	_toggle_row(box, "numeros", "Números de dano")
+	_toggle_row(box, "vibracao", "Vibração")
+	var back := _button("VOLTAR", 15, "ui_voltar")
+	back.custom_minimum_size = Vector2(140, 44)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(close_options)
+	box.add_child(back)
+
+func _toggle_row(box: VBoxContainer, key: String, nome: String) -> void:
+	var row := HBoxContainer.new()
+	var l := _label(nome, 17, COL_TEXT, "bold")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := _button("", 13, "")
+	b.custom_minimum_size = Vector2(106, 40)
+	b.pressed.connect(func(): _on_toggle(key))
+	row.add_child(l)
+	row.add_child(b)
+	box.add_child(row)
+	_liga[key] = b
+
+func _on_toggle(key: String) -> void:
+	var on: bool = not _opcoes.get(key)
+	_opcoes.set(key, on)
+	_opcoes.salvar()
+	_show_toggles()
+	options_changed.emit()
+	som.emit("ui_toque", 0.0, 0)
+	if key == "vibracao" and on:
+		vibration_sample.emit()
+
+## Desligado fica apagado; com o som desligado os dois volumes também apagam e não aceitam toque.
+func _show_toggles() -> void:
+	for key in _liga:
+		var on: bool = _opcoes.get(key)
+		_liga[key].text = "LIGADO" if on else "DESLIGADO"
+		_liga[key].add_theme_color_override("font_color", COL_GOLD if on else COL_DIM)
+	for key in _vol:
+		_vol[key]["slider"].editable = _opcoes.som
+		_vol[key]["slider"].modulate.a = 1.0 if _opcoes.som else 0.35
+		_vol[key]["valor"].modulate.a = 1.0 if _opcoes.som else 0.35
+
+func _volume_row(box: VBoxContainer, key: String, nome: String) -> void:
+	var head := HBoxContainer.new()
+	var l := _label(nome, 17, COL_TEXT, "bold")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var valor := _label("", 15, COL_GOLD, "bold")
+	head.add_child(l)
+	head.add_child(valor)
+	box.add_child(head)
+	var s := HSlider.new()
+	s.max_value = 100.0
+	s.step = 5.0
+	s.focus_mode = Control.FOCUS_NONE
+	s.scrollable = false
+	s.custom_minimum_size = Vector2(0, 36)  # área de toque
+	UIStyle.style_slider(s)
+	s.value_changed.connect(func(v: float): _on_volume(key, v))
+	s.drag_ended.connect(func(_mudou: bool): _on_volume_solto(key))
+	box.add_child(s)
+	_vol[key] = {"slider": s, "valor": valor}
+
+func open_options() -> void:
+	for key in _vol:
+		var v := roundf(float(_opcoes.get(key)) * 100.0)
+		_vol[key]["slider"].set_value_no_signal(v)
+		_show_volume(key, v)
+	_show_toggles()
+	_options_panel.visible = true
+
+func close_options() -> void:
+	_options_panel.visible = false
+	_opcoes.salvar()
+
+func _show_volume(key: String, v: float) -> void:
+	_vol[key]["valor"].text = "%d%%" % int(v) if v > 0.0 else "Mudo"
+
+func _on_volume(key: String, v: float) -> void:
+	_opcoes.set(key, v / 100.0)
+	_show_volume(key, v)
+	options_changed.emit()
+
+## Soltou o controle: grava, e nos efeitos toca um golpe de amostra (a música já está tocando).
+func _on_volume_solto(key: String) -> void:
+	_opcoes.salvar()
+	if key == "efeitos":
+		som.emit("golpe_aco_feixe", 0.0, 1)
 
 # ---------- atributos ----------
 func _build_points_panel() -> void:

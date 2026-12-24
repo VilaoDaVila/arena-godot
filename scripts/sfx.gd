@@ -7,6 +7,7 @@ extends Node
 const VOZES := 16
 const INTERVALO := 0.06  # s: o mesmo som não repete antes disto (ex.: 8 pedras lançadas juntas soam uma vez)
 
+var volume_db := Opcoes.db(Opcoes.PADRAO["efeitos"])  # escolha do jogador (Opcoes); vale a partir do próximo som
 var historico: Array = []  # últimos sons pedidos (para os testes)
 var _streams := {}  # nome -> variações
 var _players: Array = []
@@ -60,7 +61,7 @@ func play(nome: String, db: float = 0.0, n: int = 0) -> void:
 	_uso[voz] = {"nome": nome, "prioridade": g[3], "em": _agora}
 	var p: AudioStreamPlayer = _players[voz]
 	p.stream = lista[qual]
-	p.volume_db = g[0] + db
+	p.volume_db = g[0] + db + volume_db
 	p.pitch_scale = 1.0 + randf_range(-g[1], g[1])
 	p.play()
 

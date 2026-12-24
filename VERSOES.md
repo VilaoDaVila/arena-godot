@@ -39,3 +39,7 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - Chefe, só se perder 20% (era 10%).
 - Aviso de arte e músicas provisórias ao abrir o jogo.
 - Tomar dano não deixa mais imune: cada golpe de um combo pode acertar. O PERFEITO continua protegendo por 0,5 s.
+- Música mais alta e efeitos mais baixos.
+- Botão OPÇÕES na pausa: som, volume da música e dos efeitos, tremor da tela, números de dano e vibração.
+- O celular vibra ao levar dano, no PERFEITO e na morte.
+- Na pausa, ATRIBUTOS e CARTAS viram um botão só.

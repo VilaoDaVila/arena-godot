@@ -80,6 +80,35 @@ static func style_primary(b: Button) -> void:
 	b.add_theme_stylebox_override("pressed", _box(Color("#8f2419"), GOLD, 2))
 	b.add_theme_color_override("font_color", MOON)
 
+## Controle deslizante: trilho escuro, parte cheia em ouro e puxador em losango.
+static func style_slider(s: HSlider) -> void:
+	var trilho := _box(INK, BRONZE)
+	trilho.shadow_size = 0
+	trilho.content_margin_top = 4
+	trilho.content_margin_bottom = 4
+	var cheio := trilho.duplicate()
+	cheio.bg_color = BRONZE
+	s.add_theme_stylebox_override("slider", trilho)
+	s.add_theme_stylebox_override("grabber_area", cheio)
+	s.add_theme_stylebox_override("grabber_area_highlight", cheio)
+	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(n, _losango())
+
+static var _puxador: Texture2D
+static func _losango() -> Texture2D:
+	if _puxador == null:
+		var lado := 26
+		var img := Image.create_empty(lado, lado, false, Image.FORMAT_RGBA8)
+		var c := (lado - 1) / 2.0
+		for y in range(lado):
+			for x in range(lado):
+				var d := absf(x - c) + absf(y - c)
+				var cor := GOLD if d < c - 3.0 else INK
+				cor.a = clampf(c - d + 0.5, 0.0, 1.0)
+				img.set_pixel(x, y, cor)
+		_puxador = ImageTexture.create_from_image(img)
+	return _puxador
+
 # ---------- desenho ----------
 ## Texto. align: 0 centro, 1 esquerda, 2 direita (x é o ponto de ancoragem).
 static func text(ci: CanvasItem, s: String, x: float, y: float, size: int, col: Color, align: int = 0,

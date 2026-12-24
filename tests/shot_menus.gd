@@ -18,6 +18,7 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	main.save_path = "user://teste_capturas.json"
+	main.opcoes.path = "user://teste_capturas.cfg"
 	main.campaign = Campaign.new()  # não mostra nem altera o save de quem roda
 	var p: Progression = main.campaign.progression
 	p.level = 12
@@ -28,6 +29,17 @@ func _run() -> void:
 	await _shot("luta")
 	main._set_paused(true)
 	await _shot("pausa-menu-inicial")
+	main.menu.open_options()
+	await _shot("opcoes")
+	main.menu._on_toggle("som")
+	main.menu._on_toggle("vibracao")
+	await _shot("opcoes-desligado")
+	main.menu._on_toggle("som")
+	main.menu._on_toggle("vibracao")
+	main.menu.close_options()
+	main.menu.open_points(p, false)
+	await _shot("atributos-na-pausa")
+	main.menu.close_points()
 	main.menu.open_owned(p)
 	await _shot("cartas-leitura")
 	main.menu._owned_scroll.scroll_vertical = 9999
@@ -53,4 +65,5 @@ func _run() -> void:
 	main.menu._refresh_cards()
 	await _shot("carta-melhoria-longa")
 	SaveGame.erase(main.save_path)
+	SaveGame.erase(main.opcoes.path)
 	quit(0)

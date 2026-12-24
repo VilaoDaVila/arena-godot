@@ -35,6 +35,7 @@ var game_state := "title"
 var end_t := 0.0
 var now := 0.0
 var shake := 0.0
+var tremor := true  # opção do jogador
 const BOSS_FLASH := 0.12
 const HURT_POSE := 0.2  # s da pose de dano do arqueiro
 var boss_flash := 0.0  # clareia o inimigo ao levar flecha (vai de BOSS_FLASH a 0)
@@ -647,7 +648,7 @@ func _draw() -> void:
 		return
 	cam.update_basis()
 	var off := Vector2.ZERO
-	if shake > 0.0:
+	if shake > 0.0 and tremor:
 		off = Vector2(randf() - 0.5, randf() - 0.5) * 8.0
 	var pivot := Vector2(180, 330)
 	var rot := cam.lag * 0.08
