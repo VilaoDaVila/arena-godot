@@ -282,7 +282,7 @@ func _build_help_panel() -> void:
 		var desc_l := _label(r[1], 14, COL_TEXT)
 		box.add_child(name_l)
 		box.add_child(desc_l)
-	var tip := _label("Tire 30% da vida em 2 s (chefe: 10%) para atordoar. Rolar no último instante devolve estamina.", 13, COL_DIM)
+	var tip := _label("Tire 45% da vida em 2 s (chefe: 30%) para atordoar. Rolar no último instante devolve estamina.", 13, COL_DIM)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tip)

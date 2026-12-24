@@ -1,6 +1,6 @@
 # Versões do Inominado
 
-Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande sobe o número do meio (0.2 para 0.3). Dia só com mudança pequena entra no terceiro número (0.5.5). São 28 atualizações do GitHub em 5 versões. Datas no horário de Brasília. O código entre parênteses é a última atualização de cada versão. Todas são alfa enquanto o jogo estiver incompleto (a arte final ainda não foi feita).
+Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande sobe o número do meio (0.2 para 0.3). Dia só com mudança pequena entra no terceiro número (0.5.5). Datas no horário de Brasília. O código entre parênteses é a última atualização de cada versão. Todas são alfa enquanto o jogo estiver incompleto (a arte final ainda não foi feita).
 
 ## 0.1 alfa: Primeira versão e cartas, 13/12 (a9f7f7c)
 - 18 batalhas: 15 mobs e 3 chefes, cada um com seus golpes.
@@ -33,3 +33,7 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - Inimigos mais fortes, fúria mais rápida e personagem sem nível máximo.
 - NG+ mais difícil a cada volta, e atributos e cartas reequilibrados.
 - Correções: contagem 3, 2, 1 ao voltar para a luta, pausa sozinha ao trocar de app, todos os frascos na tela, trava de 2 s na escolha de cartas.
+
+## 0.5.5 alfa: Atordoamento mais difícil, 24/12
+- Mob só fica atordoado se perder 45% da vida em 2 segundos (era 30%).
+- Chefe, só se perder 30% (era 10%).

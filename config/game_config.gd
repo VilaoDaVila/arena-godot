@@ -140,7 +140,8 @@ const RECOVER_MULTIPLIER := 7.0 / 3.0  # dano no inimigo atordoado (PROVISÓRIO)
 # Atordoamento (23/12/2026, pedido do usuário; o cansaço depois de cada padrão saiu): tirar STUN_DAMAGE_PERCENT da vida
 # máxima em STUN_WINDOW s interrompe o inimigo por STUN_TIME s. Depois, STUN_COOLDOWN s sem poder atordoar de novo
 # (o dano desse tempo não conta). No núcleo e no visual o modo continua se chamando "recover".
-const STUN_DAMAGE_PERCENT := {"mob": 30.0, "boss": 10.0}
+# 24/12/2026, pedido do usuário: limite de 45% nos mobs (era 30) e 30% nos chefes (era 10).
+const STUN_DAMAGE_PERCENT := {"mob": 45.0, "boss": 30.0}
 const STUN_WINDOW := 2.0
 const STUN_TIME := 2.0
 const STUN_COOLDOWN := 5.0

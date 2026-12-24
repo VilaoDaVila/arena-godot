@@ -104,10 +104,12 @@ func _test_phases() -> void:
 
 	for id in ["s1_boss", "s1_mob1"]:
 		b = _battle(id)
-		b.enemy["stun_hits"] = [[0.5, b.enemy["max_hp"] * 0.2]]
+		var limite: float = b.enemy["max_hp"] * GameConfig.STUN_DAMAGE_PERCENT[b.enemy_def.get("kind", "boss")] / 100.0
+		b.enemy["stun_hits"] = [[0.5, limite * 0.65]]
 		_step(b, 0.3)
+		_eq("abaixo do limite (%s)" % id, b.enemy["mode"] == "recover", false)
 		_same("dano recente contando para atordoar (%s)" % id, b)
-		b.enemy["stun_hits"] = [[0.0, b.enemy["max_hp"] * 0.4]]
+		b.enemy["stun_hits"] = [[0.0, limite * 1.3]]
 		_step(b, 0.3)
 		_eq("atordoado (%s)" % id, b.enemy["mode"], "recover")
 		_same("atordoado (%s)" % id, b)

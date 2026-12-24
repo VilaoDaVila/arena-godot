@@ -61,6 +61,7 @@ func _run(b: Battle, secs: float) -> void:
 		b.update(1.0 / 60.0)
 
 func _test_stun() -> void:
+	_eq("limites do atordoamento (24/12/2026)", GameConfig.STUN_DAMAGE_PERCENT, {"mob": 45.0, "boss": 30.0})
 	for id in ["s1_mob1", "s3_mob5", "s1_boss", "s3_boss"]:
 		var c := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(4))
 		c.player["invulnerable"] = 1e9
@@ -71,19 +72,22 @@ func _test_stun() -> void:
 		_eq("sem cansaço: " + id, tired, false)
 	var st := Stats.compute({}, 0)
 	st["crit"] = 0.0
-	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 180
+	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 270
+	var pct: float = GameConfig.STUN_DAMAGE_PERCENT["mob"] / 100.0
+	var lim: float = b.enemy["max_hp"] * pct
 	b.player["invulnerable"] = 1e9
-	_hit(b, 100.0)
+	_hit(b, lim * 0.55)
 	_run(b, 2.1)
-	_hit(b, 100.0)
+	_hit(b, lim * 0.55)
 	_eq("atordoar: golpes longe um do outro não somam", b.enemy["mode"] == "recover", false)
 	while b.enemy["mode"] != "combo" or b.hazards.is_empty():
 		b.update(1.0 / 60.0)
 	b.enemy["hp"] = b.enemy["max_hp"]
 	b.enemy["stun_hits"] = []
-	_hit(b, 90.0)
-	_hit(b, 90.0)
-	_eq("atordoar: 30% em 2 s para o padrão", [b.enemy["mode"], b.enemy["steps"], b.hazards], ["recover", [], []])
+	_hit(b, lim / 2.0)
+	_eq("mob: abaixo do limite não atordoa", b.enemy["mode"] == "recover", false)
+	_hit(b, lim / 2.0)
+	_eq("atordoar: chegar ao limite em 2 s para o padrão", [b.enemy["mode"], b.enemy["steps"], b.hazards], ["recover", [], []])
 	var hp: float = b.enemy["hp"]
 	_hit(b, 10.0)
 	_eq("atordoado leva o bônus", hp - b.enemy["hp"], 10.0 * GameConfig.RECOVER_MULTIPLIER)
@@ -93,12 +97,13 @@ func _test_stun() -> void:
 	b.enemy["max_hp"] = 1e4
 	b.enemy["hp"] = 1e4
 	b.enemy["fury"] = false
-	_hit(b, 3500.0)
+	lim = b.enemy["max_hp"] * pct
+	_hit(b, lim * 1.1)
 	_eq("na recarga não atordoa", b.enemy["mode"] == "recover", false)
 	_run(b, 5.1)
 	_hit(b, 100.0)
 	_eq("dano da recarga não conta", b.enemy["mode"] == "recover", false)
-	_hit(b, 3000.0)
+	_hit(b, lim)
 	_eq("depois da recarga atordoa de novo", b.enemy["mode"], "recover")
 	var f := Battle.new(GameConfig.enemy_by_id("s1_boss"), st, SeededRng.new(4))
 	f.enemy["fury"] = true
