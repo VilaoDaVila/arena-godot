@@ -116,6 +116,9 @@ const PERFECT_MIN := 0.04
 const PERFECT_MAX := 0.28
 const PERFECT_REFUND := 125.0
 const PERFECT_GUARD := 0.5  # s de imunidade a tudo depois de um PERFEITO (14/12/2026, estilo Dark Souls)
+# 24/12/2026, aprovado pelo usuário: golpes que só o pulo evita. Rolar por eles não dá PERFEITO e leva o dano
+# (a imunidade de um PERFEITO feito em outro golpe continua valendo). Espelha jump.only em config/combat.js.
+const JUMP_ONLY := ["ring"]
 const JUMP_DURATION := 0.55
 const JUMP_HEIGHT := 60.0
 const JUMP_CLEAR := 14.0

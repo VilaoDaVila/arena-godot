@@ -118,6 +118,31 @@ func _test_stun() -> void:
 	_hit(ch, limite * 0.5)
 	_eq("chefe: passou do limite em 2 s, atordoa", ch.enemy["mode"], "recover")
 
+## 24/12/2026: a onda baixa só sai com pulo. Rolar leva o dano e não dá PERFEITO; os outros golpes não mudaram.
+func _test_jump_only() -> void:
+	for cmd in ["roll", "jump"]:
+		for kind in ["ring", "gapring"]:
+			var b := Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0), SeededRng.new(3))
+			b.enemy["timer"] = 1e9
+			b.spawn_hazard({"kind": kind, "gap": b.player["angle"] + PI, "gap_width": 0.4, "telegraph": 0.7})
+			_run(b, 1.0)
+			if cmd == "roll":
+				b.roll(1)
+			else:
+				b.jump()
+			_run(b, 1.0)
+			var ok: bool = (cmd == "jump") == (kind == "ring")
+			_eq("%s em %s" % [cmd, kind], [b.player["hits_taken"], b.player["perfects"]], [0 if ok else 1, 1 if ok and cmd == "roll" else 0])
+	# a imunidade de um PERFEITO feito em outro golpe ainda protege da onda
+	var c := Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0), SeededRng.new(3))
+	c.enemy["timer"] = 1e9
+	c.spawn_hazard({"kind": "ring"})
+	c.spawn_hazard({"kind": "beam", "angle": c.player["angle"], "width": 0.9, "telegraph": 1.05})
+	_run(c, 0.95)
+	c.roll(1)
+	_run(c, 1.0)
+	_eq("PERFEITO em outro golpe protege da onda", [c.player["hits_taken"], c.player["perfects"]], [0, 1])
+
 ## 24/12/2026: tomar dano não dá imunidade. Cada golpe acerta uma vez, e o golpe seguinte também acerta.
 func _test_no_hit_immunity() -> void:
 	for kind in ["beam", "orb", "ring", "gapring", "sweep"]:
@@ -590,6 +615,7 @@ func _init() -> void:
 	_eq("guarda: depois de 0,5 s acerta", gev.any(func(e): return e["type"] == "playerHit"), true)
 
 	_test_no_hit_immunity()
+	_test_jump_only()
 
 	_test_damage_table()
 	_test_card_levels()

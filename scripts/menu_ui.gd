@@ -288,7 +288,7 @@ func _build_help_panel() -> void:
 	var t := _label("COMO JOGAR", 22, COL_GOLD, "head")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var rows := [["Deslizar para o lado", "Rolar e desviar  (A / D)"], ["Deslizar para cima", "Pular ondas e anéis  (Espaço)"],
+	var rows := [["Deslizar para o lado", "Rolar e desviar  (A / D)"], ["Deslizar para cima", "Pular a onda baixa, rolar não evita  (Espaço)"],
 		["Tocar", "Atirar com o arco  (W)"], ["Deslizar para baixo", "Beber poção  (Q)"]]
 	for r in rows:
 		var name_l := _label(r[0], 16, COL_GOLD, "bold")

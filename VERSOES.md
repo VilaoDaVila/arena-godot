@@ -43,3 +43,4 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - Botão OPÇÕES na pausa: som, volume da música e dos efeitos, tremor da tela, números de dano e vibração.
 - O celular vibra ao levar dano, no PERFEITO e na morte.
 - Na pausa, ATRIBUTOS e CARTAS viram um botão só.
+- A onda baixa, com setas para cima, agora só se evita pulando: rolar leva o dano. Na Flor Carnívora, os espinhos demoram mais para cair depois da onda.

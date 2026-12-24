@@ -466,8 +466,8 @@ func _make_combo(i: int) -> Array:
 			s.append({"at": 0.7, "kind": "beam", "track": true, "width": 0.25})
 		16:  # espinhos
 			s.append({"at": 0.0, "kind": "ring"})
-			for o in [0.0, 0.5, -0.5]:  # pedras em você e dos lados (14/12/2026)
-				s.append({"at": 0.3, "kind": "orb", "track": true, "offset": o})
+			for o in [0.0, 0.5, -0.5]:  # pedras em você e dos lados; em 1,0 s (era 0,3) para quem pulou a onda poder desviar (24/12/2026)
+				s.append({"at": 1.0, "kind": "orb", "track": true, "offset": o})
 		17:  # espectro
 			for at in [0.0, 0.5, 1.0]:  # miram em você com pouca dispersão (14/12/2026)
 				s.append({"at": at, "kind": "beam", "track": true, "offset": _rand_range(-0.3, 0.3), "width": 0.45})
@@ -594,7 +594,7 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 		return
 	var p := player
 	var w := perfect_window()
-	if p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
+	if not GameConfig.JUMP_ONLY.has(h["kind"]) and p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
 		h["done"] = true
 		p["perfect_guard"] = GameConfig.PERFECT_GUARD
 		p["perfects"] += 1
