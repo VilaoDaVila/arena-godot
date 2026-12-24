@@ -61,7 +61,7 @@ func _run(b: Battle, secs: float) -> void:
 		b.update(1.0 / 60.0)
 
 func _test_stun() -> void:
-	_eq("limites do atordoamento (24/12/2026)", GameConfig.STUN_DAMAGE_PERCENT, {"mob": 45.0, "boss": 30.0})
+	_eq("limites do atordoamento (24/12/2026)", GameConfig.STUN_DAMAGE_PERCENT, {"mob": 60.0, "boss": 20.0})
 	for id in ["s1_mob1", "s3_mob5", "s1_boss", "s3_boss"]:
 		var c := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(4))
 		c.player["invulnerable"] = 1e9
@@ -72,7 +72,7 @@ func _test_stun() -> void:
 		_eq("sem cansaço: " + id, tired, false)
 	var st := Stats.compute({}, 0)
 	st["crit"] = 0.0
-	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 270
+	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 360
 	var pct: float = GameConfig.STUN_DAMAGE_PERCENT["mob"] / 100.0
 	var lim: float = b.enemy["max_hp"] * pct
 	b.player["invulnerable"] = 1e9
@@ -103,6 +103,7 @@ func _test_stun() -> void:
 	_run(b, 5.1)
 	_hit(b, 100.0)
 	_eq("dano da recarga não conta", b.enemy["mode"] == "recover", false)
+	b.enemy["hp"] = b.enemy["max_hp"]  # senão os golpes de cima somados o matam
 	_hit(b, lim)
 	_eq("depois da recarga atordoa de novo", b.enemy["mode"], "recover")
 	var f := Battle.new(GameConfig.enemy_by_id("s1_boss"), st, SeededRng.new(4))

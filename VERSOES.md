@@ -35,6 +35,6 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - Correções: contagem 3, 2, 1 ao voltar para a luta, pausa sozinha ao trocar de app, todos os frascos na tela, trava de 2 s na escolha de cartas.
 
 ## 0.5.5 alfa: Atordoamento mais difícil, 24/12
-- Mob só fica atordoado se perder 45% da vida em 2 segundos (era 30%).
-- Chefe, só se perder 30% (era 10%).
+- Mob só fica atordoado se perder 60% da vida em 2 segundos (era 30%).
+- Chefe, só se perder 20% (era 10%).
 - Aviso de arte e músicas provisórias ao abrir o jogo.
