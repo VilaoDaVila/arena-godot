@@ -107,7 +107,6 @@ static func enemy_by_id(id: String) -> Dictionary:
 const ARENA_RADIUS := 235.0
 const ORBIT_RADIUS := 200.0
 const START_ANGLE := PI / 2.0
-const INVULN_AFTER_HIT := 1.1
 const ROLL_DURATION := 0.32
 const ROLL_DISTANCE := 0.7
 # Estamina em VALOR FIXO (P1, 13/12/2026): antes fração da máxima, o Vigor não fazia nada.

@@ -38,7 +38,6 @@ func _process(_d: float) -> bool:
 		main.state = "play"
 		var b: Battle = main.view.battle
 		b.enemy["timer"] = 1e9
-		b.player["invulnerable"] = 0.0
 		if c[3] != "":
 			var h := b.spawn_hazard({"kind": c[3], "angle": b.player["angle"] + 2.0, "width": 0.3, "dir": 1})
 			h["age"] = h["telegraph"] * 0.85 if c[2] == "preparo" else h["telegraph"] + 0.001

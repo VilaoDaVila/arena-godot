@@ -68,7 +68,7 @@ func _run() -> void:
 
 	# aviso no começo, fim do aviso 0,4 s antes, golpe na hora
 	var b := _luta("s1_boss")
-	b.player["invulnerable"] = 1e9
+	b.player["perfect_guard"] = 1e9
 	b.spawn_hazard({"kind": "beam", "angle": 1.0, "width": 0.3, "telegraph": 0.9})
 	var aviso: Dictionary = b.events[-1]
 	main._on_event(aviso)
@@ -86,7 +86,7 @@ func _run() -> void:
 
 	# 8 pedras juntas soam como uma; mob não tem peso
 	b = _luta("s2_mob2")
-	b.player["invulnerable"] = 1e9
+	b.player["perfect_guard"] = 1e9
 	for k in range(8):
 		b.spawn_hazard({"kind": "orb", "angle": k * 0.7})
 	_passa(1.2)

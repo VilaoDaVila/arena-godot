@@ -36,6 +36,7 @@ var end_t := 0.0
 var now := 0.0
 var shake := 0.0
 const BOSS_FLASH := 0.12
+const HURT_POSE := 0.2  # s da pose de dano do arqueiro
 var boss_flash := 0.0  # clareia o inimigo ao levar flecha (vai de BOSS_FLASH a 0)
 var msg := ""
 var msg_t := 0.0
@@ -188,8 +189,8 @@ func _player_frame() -> Dictionary:
 		return {"f": PF_ATK + mini(5, int((GameConfig.SHOOT_DURATION - p["shoot_t"]) / GameConfig.SHOOT_DURATION * 6.0)), "flip": false}
 	if p["drink_t"] > 0.0:
 		return {"f": PF_DRINK + mini(5, int((1.0 - p["drink_t"]) * 6.0)), "flip": false}
-	if p["invulnerable"] > 0.9:
-		return {"f": PF_HURT + (0 if p["invulnerable"] > 1.0 else 1), "flip": false}
+	if juice.p_hit < HURT_POSE:
+		return {"f": PF_HURT + (0 if juice.p_hit < HURT_POSE / 2.0 else 1), "flip": false}
 	if p["jump_t"] > 0.0:
 		var u: float = 1.0 - p["jump_t"] / GameConfig.JUMP_DURATION
 		var k := 0 if u < 0.12 else (1 if u < 0.45 else (2 if u < 0.75 else 3))
@@ -207,7 +208,7 @@ func _player_pose() -> Dictionary:
 		return {"kind": "shoot", "u": 1.0 - p["shoot_t"] / GameConfig.SHOOT_DURATION}
 	if p["drink_t"] > 0.0:
 		return {"kind": "drink", "u": 1.0 - p["drink_t"] / GameConfig.DRINK_DURATION}
-	if p["invulnerable"] > 0.9:
+	if juice.p_hit < HURT_POSE:
 		return {"kind": "hurt", "u": 0.0}
 	if p["jump_t"] > 0.0:
 		return {"kind": "jump", "u": 1.0 - p["jump_t"] / GameConfig.JUMP_DURATION}
@@ -252,7 +253,7 @@ func _player_art(x: float, y: float, sc: float, tint: Color, sq: Vector2, rot: f
 	if fd != null and fd.tem(kind):
 		var u: float = pose.get("u", 0.0)
 		if kind == "hurt":
-			u = clampf((GameConfig.INVULN_AFTER_HIT - battle.player["invulnerable"]) / (GameConfig.INVULN_AFTER_HIT - 0.9), 0.0, 1.0)
+			u = clampf(juice.p_hit / HURT_POSE, 0.0, 1.0)
 		var ps: float = sc * 0.58 / float(Folhas.ARQUEIRO["escala"])
 		var fx: float = -1.0 if float(pose.get("dir", 1.0)) < 0.0 else 1.0
 		draw_set_transform_matrix(_xf * Transform2D(rot, Vector2(ps * sq.x * fx, ps * sq.y), 0.0, Vector2(x, y)))
@@ -403,8 +404,6 @@ func _draw_player() -> void:
 			var ua: float = 1.0 - tr["a"] / tr["vida"]
 			var cor := Color(1.0, 3.4, 8.0, 0.55 * ua) if tr["azul"] else Color(0.75, 0.8, 1.0, 0.35 * ua)  # acima de 1: silhueta quase chapada
 			_player_art(tq[0], tq[1], tq[2], cor, Vector2.ONE, 0.0, tr["pose"], tr)
-	if p["invulnerable"] > 0.0 and p["invulnerable"] <= 0.9 and int(now * 20.0) % 2 == 1:
-		return  # pisca depois de levar dano
 	var pf := _player_frame()
 	var jx := juice.player_xform(battle, g[2])
 	var off: Vector2 = jx["off"]

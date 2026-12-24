@@ -110,7 +110,6 @@ func _disparar(cena: String) -> void:
 			b.player["hp"] *= 0.4
 			main._on_event({"type": "heal", "amount": 200.0})
 		"escudo":
-			b.player["invulnerable"] = GameConfig.INVULN_AFTER_HIT
 			main._on_event({"type": "shieldBlock", "kind": "beam"})
 		"revive":
 			main._on_event({"type": "revive"})

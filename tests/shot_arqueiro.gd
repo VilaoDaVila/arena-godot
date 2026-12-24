@@ -46,7 +46,7 @@ func script() -> Array:
 	a.append_array(seq(4.65, "d_pocao", 5, 0.2))
 	a.append([6.2, func(): b().spawn_hazard({"kind": "beam", "angle": b().player["angle"], "width": 0.4})])
 	a.append_array(seq(7.0, "e_dano", 4, 0.08))
-	a.append([8.6, func(): b().player["invulnerable"] = 0.0; key(KEY_A)])
+	a.append([8.6, func(): key(KEY_A)])
 	a.append_array(seq(8.62, "f_rolar", 5, 0.06))
 	a.append([9.6, func(): pass])
 	return a

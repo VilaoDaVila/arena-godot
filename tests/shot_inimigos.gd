@@ -26,10 +26,10 @@ func _process(delta: float) -> bool:
 	main._new_battle()
 	main.state = "play"
 	main.view.battle.enemy["timer"] = 0.3  # começa um padrão logo, para a captura mostrar o ataque
-	main.view.battle.player["invulnerable"] = 1e9
+	main.view.battle.player["perfect_guard"] = 1e9
 	if OS.get_environment("IDLE") != "":  # só o modelo parado, sem ataques
 		main.view.battle.enemy["timer"] = 1e9
-		main.view.battle.player["invulnerable"] = 0.0
+		main.view.battle.player["perfect_guard"] = 0.0
 		return false
 	if main.campaign.order[idx].ends_with("mob3"):  # mostra o anel com brecha
 		main.view.battle.enemy["timer"] = 1e9

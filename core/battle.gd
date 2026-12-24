@@ -39,7 +39,7 @@ func _init(enemy_definition: Dictionary, player_stats: Dictionary, rng_source: S
 		"potions": maxi(0, GameConfig.POTIONS_PER_BATTLE + int(mods["potions_add"])) if start_potions < 0 else start_potions,
 		"shield": int(mods["shield"]),  # golpes que o Escudo de Cinzas ainda anula nesta luta
 		"shots_fired": 0, "counter": false,  # Flecha Dupla / Contra-ataque
-		"invulnerable": 0.0, "perfect_guard": 0.0, "regen_delay": 0.0,
+		"perfect_guard": 0.0, "regen_delay": 0.0,
 		"rolling": false, "roll_dir": 1, "roll_t": 0.0, "roll_from": 0.0, "roll_to": 0.0,
 		"jump_t": 0.0, "shoot_t": 0.0, "shot_released": false, "drink_t": 0.0,
 		"shoot_cd": 0.0,  # tempo até poder atirar de novo (1 / ataques por segundo)
@@ -63,7 +63,7 @@ func snapshot() -> Dictionary:
 		if enemy.has(k):  # signature só existe depois do primeiro padrão
 			foe[k] = enemy[k]
 	var body := {}
-	for k in ["angle", "z", "shoot_cd", "shoot_t", "shot_released", "shots_fired", "counter", "invulnerable", "perfect_guard",
+	for k in ["angle", "z", "shoot_cd", "shoot_t", "shot_released", "shots_fired", "counter", "perfect_guard",
 			"regen_delay", "rolling", "roll_dir", "roll_t", "roll_from", "roll_to", "jump_t"]:
 		body[k] = player[k]
 	return {"enemy_hp": enemy["hp"], "hp": player["hp"], "stamina": player["stamina"],
@@ -117,7 +117,6 @@ func _restore_player(p: Dictionary) -> void:
 	player["shoot_cd"] = _saved_num(p, "shoot_cd", 0.0, 0.0, 1.0 / aps if aps > 0.0 else 0.0)
 	player["shoot_t"] = _saved_num(p, "shoot_t", 0.0, 0.0, GameConfig.SHOOT_DURATION)
 	player["shots_fired"] = int(_saved_num(p, "shots_fired", 0.0, 0.0))
-	player["invulnerable"] = _saved_num(p, "invulnerable", 0.0, 0.0, GameConfig.INVULN_AFTER_HIT)
 	player["perfect_guard"] = _saved_num(p, "perfect_guard", 0.0, 0.0, GameConfig.PERFECT_GUARD)
 	player["jump_t"] = _saved_num(p, "jump_t", 0.0, 0.0, GameConfig.JUMP_DURATION)
 	player["z"] = _saved_num(p, "z", 0.0, 0.0, GameConfig.JUMP_HEIGHT) if player["jump_t"] > 0.0 else 0.0
@@ -252,7 +251,6 @@ func update(dt: float) -> Array:
 		return events
 	time += dt
 	var p := player
-	p["invulnerable"] = maxf(0.0, p["invulnerable"] - dt)
 	p["perfect_guard"] = maxf(0.0, p["perfect_guard"] - dt)
 	p["shoot_cd"] = maxf(0.0, p["shoot_cd"] - dt)
 	p["regen_delay"] -= dt
@@ -596,8 +594,6 @@ func _check(h: Dictionary, overlap: bool, jumpable: bool) -> void:
 		return
 	var p := player
 	var w := perfect_window()
-	if p["invulnerable"] > 0.0:  # piscando depois de tomar dano não há PERFEITO: o golpe só passa (14/12/2026)
-		return
 	if p["rolling"] and p["roll_t"] > w[0] and p["roll_t"] < w[1]:
 		h["done"] = true
 		p["perfect_guard"] = GameConfig.PERFECT_GUARD
@@ -638,17 +634,16 @@ func _hit_damage(h: Dictionary) -> float:
 
 func _damage_player(h: Dictionary) -> void:
 	var p := player
-	if p["invulnerable"] > 0.0 or p["perfect_guard"] > 0.0:  # imunidade após dano ou após PERFEITO
+	if p["perfect_guard"] > 0.0:  # só o PERFEITO dá imunidade; tomar dano não dá mais (24/12/2026)
 		return
+	h["done"] = true  # cada golpe acerta uma vez só; o próximo golpe já pode acertar
 	if p["shield"] > 0:  # Escudo de Cinzas: anula o golpe e não conta para a nota
 		p["shield"] -= 1
-		p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
 		events.append({"type": "shieldBlock", "kind": h["kind"]})
 		return
 	var dmg: float = _hit_damage(h) * mods["damage_taken_mult"]
 	p["hits_taken"] += 1
 	p["hp"] -= dmg
-	p["invulnerable"] = GameConfig.INVULN_AFTER_HIT
 	p["drink_t"] = 0.0  # dano cancela o gole
 	events.append({"type": "playerHit", "damage": dmg, "kind": h["kind"]})
 	var steal := _trait("lifesteal_percent")

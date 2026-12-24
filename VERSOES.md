@@ -38,3 +38,4 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - Mob só fica atordoado se perder 60% da vida em 2 segundos (era 30%).
 - Chefe, só se perder 20% (era 10%).
 - Aviso de arte e músicas provisórias ao abrir o jogo.
+- Tomar dano não deixa mais imune: cada golpe de um combo pode acertar. O PERFEITO continua protegendo por 0,5 s.

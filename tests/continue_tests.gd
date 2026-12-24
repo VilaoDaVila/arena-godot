@@ -135,8 +135,8 @@ func _test_phases() -> void:
 	var r := _reload(b)
 	_eq("marca do tremor volta", r.hazards[0].get("shook"), true)
 	_step(r, 1.0)
-	_eq("piscando: não toma o mesmo golpe 2x", r.player["hits_taken"], 1)
-	_same("piscando", b)
+	_eq("depois do golpe: não toma o mesmo golpe 2x", r.player["hits_taken"], 1)
+	_same("depois do golpe", b)
 
 	b = _battle()
 	b.roll(-1)

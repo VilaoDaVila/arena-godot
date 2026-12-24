@@ -64,7 +64,7 @@ func _test_stun() -> void:
 	_eq("limites do atordoamento (24/12/2026)", GameConfig.STUN_DAMAGE_PERCENT, {"mob": 60.0, "boss": 20.0})
 	for id in ["s1_mob1", "s3_mob5", "s1_boss", "s3_boss"]:
 		var c := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(4))
-		c.player["invulnerable"] = 1e9
+		c.player["perfect_guard"] = 1e9
 		var tired := false
 		for i in range(3600):
 			c.update(1.0 / 60.0)
@@ -75,7 +75,7 @@ func _test_stun() -> void:
 	var b := Battle.new(GameConfig.enemy_by_id("s2_mob5"), st, SeededRng.new(4))  # 600 de vida, limite 360
 	var pct: float = GameConfig.STUN_DAMAGE_PERCENT["mob"] / 100.0
 	var lim: float = b.enemy["max_hp"] * pct
-	b.player["invulnerable"] = 1e9
+	b.player["perfect_guard"] = 1e9
 	_hit(b, lim * 0.55)
 	_run(b, 2.1)
 	_hit(b, lim * 0.55)
@@ -111,12 +111,45 @@ func _test_stun() -> void:
 	_eq("fúria acelera o preparo", f.spawn_hazard({"kind": "orb", "angle": 0.0})["telegraph"], 0.9 * GameConfig.FURY_SPEED)
 	_eq("fúria: aviso mínimo", f.spawn_hazard({"kind": "beam", "angle": 0.0, "width": 0.3, "telegraph": 0.5})["telegraph"], GameConfig.FURY_MIN_TELEGRAPH)
 	var ch := Battle.new(GameConfig.enemy_by_id("s1_boss"), st, SeededRng.new(4))
-	ch.player["invulnerable"] = 1e9
+	ch.player["perfect_guard"] = 1e9
 	var limite: float = ch.enemy["max_hp"] * GameConfig.STUN_DAMAGE_PERCENT["boss"] / 100.0
 	_hit(ch, limite * 0.6)
 	_eq("chefe: abaixo do limite não atordoa", ch.enemy["mode"] == "recover", false)
 	_hit(ch, limite * 0.5)
 	_eq("chefe: passou do limite em 2 s, atordoa", ch.enemy["mode"], "recover")
+
+## 24/12/2026: tomar dano não dá imunidade. Cada golpe acerta uma vez, e o golpe seguinte também acerta.
+func _test_no_hit_immunity() -> void:
+	for kind in ["beam", "orb", "ring", "gapring", "sweep"]:
+		var one := Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0), SeededRng.new(3))
+		one.enemy["timer"] = 1e9
+		one.player["hp"] = 1e5
+		one.spawn_hazard({"kind": kind, "angle": one.player["angle"], "width": 0.5, "gap": one.player["angle"] + PI, "gap_width": 0.4, "dir": 1})
+		_run(one, 3.0)
+		_eq("um golpe acerta só uma vez (%s)" % kind, one.player["hits_taken"], 1)
+	var b := Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0), SeededRng.new(3))
+	b.enemy["timer"] = 1e9
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.5, "telegraph": 0.1})
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.5, "telegraph": 0.3})
+	_run(b, 1.0)
+	_eq("dois golpes seguidos acertam os dois", [b.player["hits_taken"], b.player["hp"]], [2, 250.0])
+	# depois do dano já dá para fazer PERFEITO no golpe seguinte
+	b = Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0), SeededRng.new(3))
+	b.enemy["timer"] = 1e9
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.5, "telegraph": 0.1})
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.9, "telegraph": 0.45})
+	_run(b, 0.35)
+	b.roll(1)
+	_run(b, 0.5)
+	_eq("PERFEITO logo depois de tomar dano", [b.player["hits_taken"], b.player["perfects"]], [1, 1])
+	# Escudo de Cinzas: anula um golpe só
+	var sm := Cartas.combine_mods(["escudo_cinzas"])
+	b = Battle.new(GameConfig.enemy_by_id("s1_boss"), Stats.compute({}, 0, sm), SeededRng.new(3), sm)
+	b.enemy["timer"] = 1e9
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.5, "telegraph": 0.1})
+	b.spawn_hazard({"kind": "beam", "angle": b.player["angle"], "width": 0.5, "telegraph": 0.3})
+	_run(b, 1.0)
+	_eq("Escudo anula só o primeiro de dois golpes", [b.player["shield"], b.player["hits_taken"]], [0, 1])
 
 func _test_hand_limit() -> void:
 	var p := Progression.new()
@@ -341,7 +374,7 @@ func _init() -> void:
 	var firsts := {}
 	for id in GameConfig.MOVESETS:
 		var bt := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(3))
-		bt.player["invulnerable"] = 1e9
+		bt.player["perfect_guard"] = 1e9
 		bt.player["hp"] = 1e9
 		var seen := {}
 		for i in range(6000):
@@ -387,7 +420,7 @@ func _init() -> void:
 	# regeneração do mob 2: 6% de 400 ao terminar um padrão; chefe não cura
 	for pair in [["s1_mob2", true], ["s1_boss", false]]:
 		var r2 := Battle.new(GameConfig.enemy_by_id(pair[0]), Stats.compute({}, 0), SeededRng.new(5))
-		r2.player["invulnerable"] = 1e9
+		r2.player["perfect_guard"] = 1e9
 		r2.enemy["hp"] = 100.0
 		var first := -1.0
 		for i in range(480):
@@ -502,7 +535,7 @@ func _init() -> void:
 	var counts := {}
 	for id in ["s1_mob1", "s1_boss"]:
 		var pb := Battle.new(GameConfig.enemy_by_id(id), Stats.compute({}, 0), SeededRng.new(9))
-		pb.player["invulnerable"] = 1e9
+		pb.player["perfect_guard"] = 1e9
 		pb.player["hp"] = 1e9
 		var n := 0
 		for i in range(1800):
@@ -556,15 +589,7 @@ func _init() -> void:
 	for i in range(12): gev.append_array(pg.update(1.0 / 60.0))
 	_eq("guarda: depois de 0,5 s acerta", gev.any(func(e): return e["type"] == "playerHit"), true)
 
-	var ib := Battle.new(GameConfig.enemy_by_id(Campaign.new().order[0]), Stats.compute({}, 0), SeededRng.new(3))
-	ib.enemy["timer"] = 1e9
-	ib.player["invulnerable"] = 1.0
-	ib.spawn_hazard({"kind": "beam", "angle": ib.player["angle"] + 0.3, "width": 0.5})
-	for i in range(33): ib.update(1.0 / 60.0)
-	ib.roll(1)
-	var iev := []
-	for i in range(18): iev.append_array(ib.update(1.0 / 60.0))
-	_eq("sem PERFEITO piscando após dano", iev.any(func(e): return e["type"] == "perfect" or e["type"] == "playerHit"), false)
+	_test_no_hit_immunity()
 
 	_test_damage_table()
 	_test_card_levels()
