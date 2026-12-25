@@ -320,7 +320,7 @@ func _test_aviso() -> void:
 	_eq("aviso: não aparece quando o teste cria a cena", main.aviso == null, true)
 	main._show_aviso()
 	var t: float = await _aviso_dura()
-	_eq("aviso: some sozinho em 3 a 4 s", t > 2.5 and t < 4.0, true)
+	_eq("aviso: some sozinho em 5 a 6 s", t > 4.5 and t < 6.0, true)
 
 	var lutar: Vector2 = main.menu.start_button.get_global_rect().get_center()
 	main._show_aviso()

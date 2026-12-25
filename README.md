@@ -19,4 +19,4 @@ Abre direto no navegador, no celular ou no computador.
 
 ## Versão
 
-**0.5.5 alfa.** O jogo ainda está em desenvolvimento. Veja [o que mudou em cada versão](VERSOES.md).
+**0.5.6 alfa.** O jogo ainda está em desenvolvimento. Veja [o que mudou em cada versão](VERSOES.md).

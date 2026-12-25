@@ -2,12 +2,13 @@ class_name Aviso
 extends CanvasLayer
 ## Aviso de arte provisória, logo depois do carregamento (24/12/2026, pedido do usuário). Só apresentação.
 ## Cobre a tela por TEMPO s, some em FADE s e se apaga sozinho. Um toque (ou tecla) pula, sem valer para o menu atrás.
-## Para tirar do jogo quando a arte definitiva entrar: apague este arquivo e o que usa `aviso` em main.gd.
+## Também avisa do envio das lutas (Telemetria, 25/12/2026): se tirar o aviso quando a arte definitiva entrar, mude essa parte de lugar.
 
-const TEMPO := 3.0
+const TEMPO := 5.0  # 25/12/2026 (era 3): entrou o texto do envio das lutas
 const FADE := 0.4
 const TITULO := "ATENÇÃO"
 const TEXTO := "Jogo em alfa.\n\nAs artes e músicas são provisórias e serão trocadas pelas definitivas."
+const DADOS := "O resultado das suas lutas é enviado, sem nome nem contato, para eu ver quais inimigos estão fortes ou fracos demais e equilibrar o jogo. Dá para desligar em OPÇÕES, na pausa."
 const W := 360.0
 const H := 640.0
 
@@ -24,6 +25,8 @@ func _ready() -> void:
 	add_child(_tela)
 	_texto(TITULO, "title", 32, UIStyle.GOLD, 208.0, 44.0)
 	_texto(TEXTO, "body", 19, UIStyle.BONE, 276.0, 170.0)
+	if TelemetriaConfig.URL != "":
+		_texto(DADOS, "body", 14, UIStyle.BONE, 480.0, 120.0)
 
 func _texto(t: String, fonte: String, tamanho: int, cor: Color, y: float, altura: float) -> void:
 	var l := Label.new()

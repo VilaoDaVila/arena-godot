@@ -12,6 +12,7 @@ signal start_requested
 signal title_requested  # MENU INICIAL na pausa (a luta fica salva)
 signal progress_changed  # pontos distribuídos ou carta escolhida: hora de salvar
 signal new_game_requested
+signal card_chosen(offer: Array, id: String, out_id: String, before: Array)  # id vazio = ficou com as suas (Telemetria)
 signal options_changed  # uma opção mudou: aplicar já
 signal vibration_sample  # ligou a vibração: dá uma amostra
 
@@ -128,7 +129,7 @@ var _pause_attrs: Button
 var _pause_options: Button
 var _options_panel: Control
 var _opcoes: Opcoes
-var _liga := {}  # "som", "tremor", "numeros", "vibracao" -> botão
+var _liga := {}  # "som", "tremor", "numeros", "vibracao", "dados" -> botão
 var _vol := {}  # "musica" / "efeitos" -> {"slider", "valor"}
 var _points_cards: Button
 var _rows := {}
@@ -363,14 +364,14 @@ func _build_options_panel() -> void:
 	_options_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_options_panel)
 	var frame := FramePanel.new()
-	frame.position = Vector2(40, 84)
-	frame.size = Vector2(280, 456)
+	frame.position = Vector2(40, 36)
+	frame.size = Vector2(280, 568)
 	frame.fill = Color(UIStyle.STONE, 1.0)  # cobre a pausa, que continua aberta por baixo
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_options_panel.add_child(frame)
 	var box := VBoxContainer.new()
-	box.position = Vector2(62, 100)
-	box.size = Vector2(236, 440)
+	box.position = Vector2(62, 54)
+	box.size = Vector2(236, 528)
 	box.add_theme_constant_override("separation", 8)
 	_options_panel.add_child(box)
 	var t := _label("OPÇÕES", 26, COL_GOLD, "title")
@@ -382,6 +383,10 @@ func _build_options_panel() -> void:
 	_toggle_row(box, "tremor", "Tremor da tela")
 	_toggle_row(box, "numeros", "Números de dano")
 	_toggle_row(box, "vibracao", "Vibração")
+	_toggle_row(box, "dados", "Enviar dados")
+	var dica := _label("Resultado das lutas, sem nome nem contato. Mostra quais inimigos estão fortes ou fracos demais, para equilibrar o jogo.", 12, COL_DIM)
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(dica)
 	var back := _button("VOLTAR", 15, "ui_voltar")
 	back.custom_minimum_size = Vector2(140, 44)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -886,7 +891,9 @@ func _swap_button(card: Dictionary, level: int) -> Button:
 	return b
 
 func _skip() -> void:
+	var offer: Array = _prog.card_offer.duplicate()
 	if _prog.skip_card():
+		card_chosen.emit(offer, "", "", _prog.cards.duplicate())
 		_after_pick()
 
 ## "ATAQUE  ·  COMUM" (ou só um, quando os dois são iguais).
@@ -954,7 +961,10 @@ func _pick(id: String, out_id: String = "") -> void:
 		_refresh_cards()
 		return
 	var melhoria := _prog.cards.has(id)
+	var offer: Array = _prog.card_offer.duplicate()
+	var before: Array = _prog.cards.duplicate()
 	if _prog.pick_card(id, out_id):
+		card_chosen.emit(offer, id, out_id, before)
 		som.emit("carta_melhoria" if melhoria else SOM_CARTA[CartasConfig.by_id(id)["rarity"]], 0.0, 0)
 		_after_pick()
 

@@ -16,6 +16,7 @@ var som := true  # false = tudo mudo, sem perder os dois volumes
 var tremor := true
 var numeros := true  # números de dano e cura que sobem na luta
 var vibracao := true
+var dados := true  # enviar o registro anônimo das lutas (Telemetria, 25/12/2026)
 
 ## Posição do controle -> dB. A curva acompanha o ouvido: 80% = -3,9 dB, 50% = -12 dB, 0 = mudo.
 static func db(v: float) -> float:
@@ -31,6 +32,7 @@ func carregar() -> void:
 	tremor = _liga(c, "tela", "tremor")
 	numeros = _liga(c, "tela", "numeros")
 	vibracao = _liga(c, "celular", "vibracao")
+	dados = _liga(c, "dados", "enviar")
 
 func salvar() -> void:
 	var c := ConfigFile.new()
@@ -40,6 +42,7 @@ func salvar() -> void:
 	c.set_value("tela", "tremor", tremor)
 	c.set_value("tela", "numeros", numeros)
 	c.set_value("celular", "vibracao", vibracao)
+	c.set_value("dados", "enviar", dados)
 	if c.save(path) != OK:
 		push_error("Não consegui salvar as opções em " + path)
 

@@ -645,7 +645,7 @@ func _damage_player(h: Dictionary) -> void:
 	p["hits_taken"] += 1
 	p["hp"] -= dmg
 	p["drink_t"] = 0.0  # dano cancela o gole
-	events.append({"type": "playerHit", "damage": dmg, "kind": h["kind"]})
+	events.append({"type": "playerHit", "damage": dmg, "kind": h["kind"], "combo": int(h.get("combo", -1))})
 	var steal := _trait("lifesteal_percent")
 	if steal > 0.0:
 		_heal_enemy(dmg * steal / 100.0)

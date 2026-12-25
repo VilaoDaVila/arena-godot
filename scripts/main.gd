@@ -24,6 +24,7 @@ var sfx: Sfx
 var musica: Musica
 var som: SomLuta
 var opcoes := Opcoes.new()
+var telemetria: Telemetria  # registro anônimo de cada luta (25/12/2026)
 var vibrou: Array = []  # últimas vibrações, em ms (para os testes)
 var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
 var now := 0.0
@@ -39,6 +40,8 @@ func _ready() -> void:
 	musica = Musica.new()
 	add_child(musica)
 	som = SomLuta.new(sfx, musica)
+	telemetria = Telemetria.new()
+	add_child(telemetria)
 	opcoes.carregar()
 	_apply_options()
 	menu.set_opcoes(opcoes)
@@ -54,11 +57,15 @@ func _ready() -> void:
 			_menu_start())
 	menu.progress_changed.connect(_save)
 	menu.new_game_requested.connect(_new_game)
+	menu.card_chosen.connect(func(offer: Array, id: String, out_id: String, before: Array):
+		telemetria.escolheu(campaign, offer, id, out_id, before))
 	_new_battle()
 	_clear_title_attacks()
 	_listen_page_hide()
 	if get_tree().current_scene == self:  # só no jogo aberto de verdade: os testes e as capturas criam a cena à mão
 		_show_aviso()
+		if not OS.has_feature("editor"):  # F5 na Godot não conta como partida
+			telemetria.iniciar()
 
 func _show_aviso() -> void:
 	aviso = Aviso.new()
@@ -68,6 +75,7 @@ func _apply_options() -> void:
 	musica.volume_db = opcoes.db_musica()
 	sfx.volume_db = opcoes.db_efeitos()
 	view.tremor = opcoes.tremor
+	telemetria.ligar(opcoes.dados)
 	if not opcoes.numeros:
 		view.nums.clear()
 
@@ -89,6 +97,8 @@ func _save() -> void:
 
 ## Apaga o save e volta ao título com uma campanha nova.
 func _new_game() -> void:
+	if not campaign.fight.is_empty():  # abandonou a luta salva (no título, view.battle é ela)
+		telemetria.terminou(view.battle, campaign, "")
 	SaveGame.erase(save_path)
 	campaign = Campaign.new()
 	_save()
@@ -102,6 +112,8 @@ func _save_fight() -> void:
 	if state != "play" or view.battle.state != "play":
 		return
 	campaign.fight = view.battle.snapshot()
+	if telemetria.valendo() and not telemetria.luta.is_empty():
+		campaign.fight["registro"] = telemetria.luta.duplicate(true)
 	_save()
 
 ## O app perdeu o foco, foi para segundo plano ou está fechando: pausa (e salva) a luta.
@@ -205,6 +217,9 @@ func _new_battle() -> void:
 		float(setup["start_hp"]), int(setup["potions"]))
 	if not campaign.fight.is_empty():
 		view.battle.restore(campaign.fight)
+	telemetria.nova(view.battle, campaign.fight.get("registro", {}))
+	if not campaign.fight.is_empty() and not campaign.fight.has("registro"):
+		telemetria.marcar_incompleta()
 	som.nova(view.battle)
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
@@ -249,6 +264,7 @@ func _on_battle_end(result: String) -> void:
 	if result == "win":
 		var bp: Dictionary = view.battle.player
 		var grade := Campaign.grade_for(bp["hits_taken"], bp["potions_used"], view.battle.revived, bp["perfects"])
+		telemetria.terminou(view.battle, campaign, grade)
 		var r := campaign.win(grade, float(bp["hp"]), int(bp["potions_used"]))
 		var p := campaign.progression
 		var lines: Array = []
@@ -274,6 +290,7 @@ func _on_battle_end(result: String) -> void:
 		state = "done" if r["finished"] else "win"
 		_save()
 	else:
+		telemetria.terminou(view.battle, campaign, "")
 		som.fim(false, "", false)
 		_vibrar(VIBRA_MORTE)
 		campaign.lose()
@@ -361,6 +378,7 @@ func _process(delta: float) -> void:
 	elif state == "play" and hitstop > 0.0:
 		hitstop -= dt
 	elif state == "play":
+		telemetria.passou(dt)
 		for e in b.update(dt):
 			_on_event(e)
 		som.quadro()
@@ -383,6 +401,7 @@ func _process(delta: float) -> void:
 func _on_event(e: Dictionary) -> void:
 	view.efeitos.evento(e)
 	som.evento(e)
+	telemetria.evento(e)
 	# grava logo o que o jogador perde ou gasta; o dano no inimigo, no máximo 1 vez por segundo
 	if e["type"] in ["playerHit", "shieldBlock", "revive"] or (e["type"] == "heal" and not e.get("lifesteal", false)):
 		_save_in = 0.001

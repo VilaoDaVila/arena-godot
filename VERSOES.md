@@ -44,3 +44,7 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 - O celular vibra ao levar dano, no PERFEITO e na morte.
 - Na pausa, ATRIBUTOS e CARTAS viram um botão só.
 - A onda baixa, com setas para cima, agora só se evita pulando: rolar leva o dano. Na Flor Carnívora, os espinhos demoram mais para cair depois da onda.
+
+## 0.5.6 alfa: Dados para o balanceamento, 25/12
+- O resultado das lutas e as cartas escolhidas são enviados, sem nome nem contato, para mostrar quais inimigos e cartas estão fortes ou fracos demais.
+- O aviso da abertura explica o envio, e dá para desligar em OPÇÕES.
