@@ -41,6 +41,8 @@ const HURT_POSE := 0.2  # s da pose de dano do arqueiro
 var boss_flash := 0.0  # clareia o inimigo ao levar flecha (vai de BOSS_FLASH a 0)
 var msg := ""
 var msg_t := 0.0
+var dica: DicaPulo  # "PULE" na onda baixa
+var dica_pocao: DicaPocao  # "BEBA" com a vida baixa
 var countdown := 0.0  # > 0: contagem "3, 2, 1" antes de a luta voltar
 # números flutuantes: {"v": float, "kind": "enemy"|"player"|"heal", "a": idade, "dx": desvio, "big": bool}
 var nums: Array = []
@@ -527,6 +529,11 @@ func _draw_hud() -> void:
 		var ready := 1.0 - clampf(p["shoot_cd"] * aps, 0.0, 1.0)
 		draw_rect(Rect2(30, top + 23, 60, 2), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(30, top + 23, 60.0 * ready, 2), UIStyle.GOLD if ready >= 1.0 else Color("#7d6f48"))
+	if game_state == "play" and DicaPocao.precisa(battle):  # vida baixa com poção pronta: um brilho pulsa atrás dos frascos cheios
+		var brilho := 0.5 + 0.5 * sin(now * 9.0)
+		for f in flasks():
+			if f["full"]:
+				draw_circle(Vector2(f["x"] + 7.0, top + 9.0), 12.0 + 3.0 * brilho, Color(UIStyle.GOLD, 0.15 + 0.5 * brilho))
 	for f in flasks():
 		UIStyle.flask(self, f["x"], top - 4.0, f["full"])
 	# campanha: discreto, no rodapé
@@ -624,7 +631,34 @@ func _draw_result(title: String, col: Color, tint: Color, hint: String) -> void:
 	if end_t > 1.2 and hint != "":
 		UIStyle.text(self, hint, CX, 530, 15, Color(UIStyle.BONE, 0.55 + 0.4 * sin(now * 3.0)), 0, "body", 3)
 
+## "PULE" com a seta subindo e "BEBA" com a seta descendo, sobre o arqueiro (25/12/2026). Quando: DicaPulo e DicaPocao.
+func _draw_dicas() -> void:
+	if dica == null or game_state != "play" or countdown > 0.0:
+		return
+	var t := dica.idade(battle)
+	if t >= 0.0:
+		_draw_dica("PULE", t, -1.0)
+		return
+	t = dica_pocao.idade(battle)
+	if t >= 0.0:
+		_draw_dica("BEBA", t, 1.0)
+
+## lado: -1 = seta para cima, 1 = para baixo.
+func _draw_dica(palavra: String, t: float, lado: float) -> void:
+	var entra := minf(1.0, t / 0.08)
+	var u := fmod(t / 0.28 if lado < 0.0 else t / 0.45, 1.0)  # a seta anda e recomeça
+	var y := (388.0 if lado < 0.0 else 354.0) + lado * 34.0 * (1.0 - pow(1.0 - u, 2.0))
+	for passo in [0, 1]:  # contorno escuro e depois a seta
+		var g := 5.0 if passo == 0 else 0.0
+		var c := Color(UIStyle.INK if passo == 0 else UIStyle.GOLD, entra)
+		draw_colored_polygon(PackedVector2Array([Vector2(CX, y + lado * (30.0 + g * 1.4)),
+			Vector2(CX + 30.0 + g * 1.4, y - lado * g), Vector2(CX - 30.0 - g * 1.4, y - lado * g)]), c)
+		var cabo := Rect2(CX - 11.0 - g, y - 1.0 if lado < 0.0 else y - 24.0 - g, 22.0 + 2.0 * g, 25.0 + g)
+		draw_rect(cabo, c)
+	UIStyle.text(self, palavra, CX, 318, int(44 + 14 * (1.0 - entra)), Color(UIStyle.GOLD, entra), 0, "title", 8)
+
 func _draw_overlays() -> void:
+	_draw_dicas()
 	if msg_t > 0.0 and game_state == "play":
 		var ma := minf(1.0, msg_t * 2.0)
 		var col := UIStyle.BLOOD_HI if msg == "FÚRIA" else UIStyle.GOLD

@@ -16,6 +16,8 @@ var som := true  # false = tudo mudo, sem perder os dois volumes
 var tremor := true
 var numeros := true  # números de dano e cura que sobem na luta
 var vibracao := true
+var ondas_puladas := 0  # quanto a pessoa já aprendeu da onda baixa (DicaPulo) e da poção (DicaPocao); não aparece na tela
+var pocoes_bebidas := 0
 var dados := true  # enviar o registro anônimo das lutas (Telemetria, 25/12/2026)
 
 ## Posição do controle -> dB. A curva acompanha o ouvido: 80% = -3,9 dB, 50% = -12 dB, 0 = mudo.
@@ -33,6 +35,8 @@ func carregar() -> void:
 	numeros = _liga(c, "tela", "numeros")
 	vibracao = _liga(c, "celular", "vibracao")
 	dados = _liga(c, "dados", "enviar")
+	ondas_puladas = _conta(c, "ondas_puladas")
+	pocoes_bebidas = _conta(c, "pocoes_bebidas")
 
 func salvar() -> void:
 	var c := ConfigFile.new()
@@ -43,6 +47,8 @@ func salvar() -> void:
 	c.set_value("tela", "numeros", numeros)
 	c.set_value("celular", "vibracao", vibracao)
 	c.set_value("dados", "enviar", dados)
+	c.set_value("dicas", "ondas_puladas", ondas_puladas)
+	c.set_value("dicas", "pocoes_bebidas", pocoes_bebidas)
 	if c.save(path) != OK:
 		push_error("Não consegui salvar as opções em " + path)
 
@@ -55,6 +61,10 @@ func db_efeitos() -> float:
 static func _liga(c: ConfigFile, secao: String, nome: String) -> bool:
 	var v: Variant = c.get_value(secao, nome, true)
 	return v if v is bool else true
+
+static func _conta(c: ConfigFile, nome: String) -> int:
+	var v: Variant = c.get_value("dicas", nome, 0)
+	return maxi(0, v) if v is int else 0
 
 static func _volume(c: ConfigFile, nome: String) -> float:
 	var v: Variant = c.get_value("som", nome, PADRAO[nome])

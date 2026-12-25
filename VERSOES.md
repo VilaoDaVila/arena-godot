@@ -48,3 +48,4 @@ Regra: tudo o que saiu no mesmo dia é uma versão só. Dia com mudança grande 
 ## 0.5.6 alfa: Dados para o balanceamento, 25/12
 - O resultado das lutas e as cartas escolhidas são enviados, sem nome nem contato, para mostrar quais inimigos e cartas estão fortes ou fracos demais.
 - O aviso da abertura explica o envio, e dá para desligar em OPÇÕES.
+- Dicas para quem está começando: "PULE" com uma seta subindo na onda baixa, e "BEBA" com uma seta descendo quando a vida está baixa. Somem quando você aprende. Com a vida baixa, o frasco pisca.

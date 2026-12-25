@@ -24,6 +24,8 @@ var sfx: Sfx
 var musica: Musica
 var som: SomLuta
 var opcoes := Opcoes.new()
+var dica := DicaPulo.new()  # "PULE" na onda baixa, até a pessoa aprender (25/12/2026)
+var dica_pocao := DicaPocao.new()  # "BEBA" com a vida baixa, idem
 var telemetria: Telemetria  # registro anônimo de cada luta (25/12/2026)
 var vibrou: Array = []  # últimas vibrações, em ms (para os testes)
 var hitstop := 0.0  # congela a luta por um instante nos golpes fortes
@@ -43,6 +45,10 @@ func _ready() -> void:
 	telemetria = Telemetria.new()
 	add_child(telemetria)
 	opcoes.carregar()
+	dica.puladas = opcoes.ondas_puladas
+	view.dica = dica
+	dica_pocao.bebidas = opcoes.pocoes_bebidas
+	view.dica_pocao = dica_pocao
 	_apply_options()
 	menu.set_opcoes(opcoes)
 	menu.options_changed.connect(_apply_options)
@@ -221,6 +227,8 @@ func _new_battle() -> void:
 	if not campaign.fight.is_empty() and not campaign.fight.has("registro"):
 		telemetria.marcar_incompleta()
 	som.nova(view.battle)
+	dica.nova_luta()
+	dica_pocao.nova_luta()
 	view.enemy_name = _enemy_label(enemy)
 	view.is_boss = enemy["kind"] == "boss"
 	view.campaign_line = "%sEstágio %s · batalha %d de %d · nível %d" % [_ng_prefix(), ["I", "II", "III"][campaign.stage() - 1],
@@ -298,6 +306,11 @@ func _on_battle_end(result: String) -> void:
 		view.result_lines = ["De volta ao início do estágio %s" % ["I", "II", "III"][stage_before - 1]]
 		view.result_grade = ""
 		state = "dead"
+
+func _gravar_dica() -> void:
+	opcoes.ondas_puladas = dica.puladas
+	opcoes.pocoes_bebidas = dica_pocao.bebidas
+	opcoes.salvar()
 
 func _num(v: float, kind: String, big: bool = false) -> void:
 	if not opcoes.numeros:
@@ -382,6 +395,9 @@ func _process(delta: float) -> void:
 		for e in b.update(dt):
 			_on_event(e)
 		som.quadro()
+		dica_pocao.quadro(b)
+		if dica.quadro(b):
+			_gravar_dica()
 		if _save_in > 0.0:
 			_save_in -= dt
 			if _save_in <= 0.0:
@@ -402,6 +418,9 @@ func _on_event(e: Dictionary) -> void:
 	view.efeitos.evento(e)
 	som.evento(e)
 	telemetria.evento(e)
+	var pulo := dica.evento(e)
+	if dica_pocao.evento(e, view.battle) or pulo:
+		_gravar_dica()
 	# grava logo o que o jogador perde ou gasta; o dano no inimigo, no máximo 1 vez por segundo
 	if e["type"] in ["playerHit", "shieldBlock", "revive"] or (e["type"] == "heal" and not e.get("lifesteal", false)):
 		_save_in = 0.001
